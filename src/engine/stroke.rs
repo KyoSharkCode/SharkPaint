@@ -50,6 +50,8 @@ pub(crate) struct ActiveStroke {
     tiles: Vec<Option<StrokeTile>>,
     /// Last point actually drawn to (after smoothing).
     pen: StrokePoint,
+    /// How far behind the input the pen trails when smoothing, in canvas pixels.
+    lag: f32,
     /// Last raw input point.
     raw: StrokePoint,
     /// Distance left to travel before the next dab.
@@ -149,6 +151,7 @@ impl ActiveStroke {
         erase: bool,
         selection: Option<Arc<Selection>>,
         mirror: Symmetry,
+        view_scale: f32,
         p: StrokePoint,
     ) -> (Self, IRect) {
         let to15 = |v: u8| (v as u32 * ONE + 127) / 255;
@@ -163,6 +166,7 @@ impl ActiveStroke {
             mirror,
             tiles: (0..layer.tiles.len()).map(|_| None).collect(),
             pen: p,
+            lag: brush.lag() / view_scale.max(0.01),
             raw: p,
             gap: 0.0,
             direction: 0.0,
@@ -179,16 +183,36 @@ impl ActiveStroke {
 
     /// Extends the stroke towards a new input sample. Returns the changed area.
     pub fn line_to(&mut self, layer: &mut Layer, p: StrokePoint) -> IRect {
+        let from = self.raw;
         self.raw = p;
-        // The pen chases the raw input; heavier smoothing means a lazier chase.
-        let k = (1.0 - self.brush.smoothing.clamp(0.0, 1.0)).powi(2) * 0.97 + 0.03;
-        let kp = k.max(0.5);
-        let target = StrokePoint {
-            x: self.pen.x + (p.x - self.pen.x) * k,
-            y: self.pen.y + (p.y - self.pen.y) * k,
-            pressure: self.pen.pressure + (p.pressure - self.pen.pressure) * kp,
-        };
-        self.segment_to(layer, target)
+        if self.lag < 0.05 {
+            return self.segment_to(layer, p);
+        }
+        // The pen is towed behind the input: for every bit of ground the
+        // input covers, the pen closes a share of the gap between them. It
+        // depends on the distance covered, not on how many samples arrive, so
+        // a fast tablet and a slow mouse draw the same line.
+        let (dx, dy) = (p.x - from.x, p.y - from.y);
+        let covered = (dx * dx + dy * dy).sqrt();
+        let steps = (covered / (self.lag * 0.25).max(0.5)).ceil().clamp(1.0, 256.0);
+        let pull = 1.0 - (-covered / steps / self.lag).exp();
+        let mut rect = IRect::new(0, 0, 0, 0);
+        for step in 1..=steps as usize {
+            let t = step as f32 / steps;
+            let lead = (from.x + dx * t, from.y + dy * t, from.pressure + (p.pressure - from.pressure) * t);
+            let target = StrokePoint {
+                x: self.pen.x + (lead.0 - self.pen.x) * pull,
+                y: self.pen.y + (lead.1 - self.pen.y) * pull,
+                pressure: self.pen.pressure + (lead.2 - self.pen.pressure) * pull,
+            };
+            rect = rect.union(&self.segment_to(layer, target));
+        }
+        rect
+    }
+
+    /// Where the pen is: behind the input while the stroke is being smoothed.
+    pub fn pen(&self) -> (f32, f32) {
+        (self.pen.x, self.pen.y)
     }
 
     /// Draws the remaining distance to where the pen was lifted.

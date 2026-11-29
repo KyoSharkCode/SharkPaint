@@ -16,7 +16,7 @@ No usa navegador embebido: se compila a un único `SharkPaint.exe`.
 - Textura de papel: cuatro papeles (fino, rugoso, de acuarela y lienzo) cuyo grano
   aparece según la presión del lápiz.
 - Editor de pinceles con muestra del trazo: tamaño, opacidad, flujo, dureza,
-  espaciado, estabilizador, forma de la punta, ángulo, redondez, dispersión,
+  espaciado, suavizado del trazo, forma de la punta, ángulo, redondez, dispersión,
   variación al azar, textura de papel y mezcla de color. La biblioteca muestra cada
   pincel con su trazo, agrupado por categorías y con buscador. Los pinceles propios se guardan en una biblioteca.
 - Puntas importadas: cualquier imagen sirve como punta de pincel.
@@ -48,7 +48,11 @@ No usa navegador embebido: se compila a un único `SharkPaint.exe`.
 - Voltear la capa o la selección, en horizontal y en vertical.
 - Lienzo: cambiar su tamaño, redimensionar la imagen, recortar a la selección y
   voltear todas las capas a la vez.
-- Formas: líneas, rectángulos y elipses, rellenas o de contorno.
+- Formas: líneas, rectángulos, elipses, estrellas, corazones, flechas (sencillas y
+  dobles) y X, rellenas o de contorno.
+- Suavizado del trazo: la línea sigue al lápiz con un poco de retraso para estabilizar
+  el pulso, igual a cualquier zoom y con cualquier tableta.
+- Cursor propio de cada herramienta sobre el lienzo.
 - Texto con la fuente incluida o las instaladas en el equipo, en capas de texto que
   se pueden reescribir hasta que se convierten en imagen.
 - Navegador (`F7`, pestaña junto al color): miniatura del lienzo completo que marca la zona visible;
@@ -85,7 +89,7 @@ No usa navegador embebido: se compila a un único `SharkPaint.exe`.
 | `G` / `I` / `V` | Relleno / Cuentagotas / Mover capa |
 | `T` | Transformar la capa o la selección (`Intro` aplica, `Esc` cancela) |
 | `S` | Selección (`Mayús`: cuadrado o círculo; un clic la quita) |
-| `U` | Formas (`Mayús`: cuadrado, círculo o línea a 45°) |
+| `U` | Formas (`Mayús`: proporciones iguales; líneas y flechas a 45°) |
 | `A` | Texto (`Ctrl+Intro` lo coloca, `Esc` cancela); con una capa de texto activa, la reescribe |
 | `Ctrl+A` / `Ctrl+D` | Seleccionar todo / Deseleccionar |
 | `Ctrl+Mayús+I` | Invertir la selección |
