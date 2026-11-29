@@ -140,19 +140,161 @@ impl Document {
             .collect()
     }
 
-    fn new_group(&mut self, parent: u64) -> u64 {
-        let id = self.next_version();
-        let number = self.groups.len() + 1;
-        self.groups.push(LayerGroup {
-            id,
+    /// A new, empty group inside `parent`, not yet part of the document.
+    fn fresh_group(&mut self, parent: u64) -> LayerGroup {
+        LayerGroup {
+            id: self.next_version(),
             parent,
-            name: format!("Grupo {number}"),
+            name: format!("Grupo {}", self.groups.len() + 1),
             visible: true,
             opacity: 1.0,
             blend: BlendMode::Normal,
             collapsed: false,
-        });
+        }
+    }
+
+    fn new_group(&mut self, parent: u64) -> u64 {
+        let group = self.fresh_group(parent);
+        let id = group.id;
+        self.groups.push(group);
         id
+    }
+
+    /// What goes along when several layers and groups are picked together:
+    /// for each layer of the stack, whether it does, and the groups that go
+    /// whole. A group goes whole when it was picked, or when every layer in
+    /// it was, so that picking all of a folder's layers never empties it.
+    fn picked(&self, layers: &[u64], groups: &[u64]) -> (Vec<bool>, Vec<u64>) {
+        let chains: Vec<Vec<u64>> = self.layers.iter().map(|layer| self.group_chain(layer.group)).collect();
+        let carried: Vec<bool> = self
+            .layers
+            .iter()
+            .zip(&chains)
+            .map(|(layer, chain)| layers.contains(&layer.id) || chain.iter().any(|id| groups.contains(id)))
+            .collect();
+        let complete = |id: u64| {
+            let mut inside = chains.iter().zip(&carried).filter(|(chain, _)| chain.contains(&id)).peekable();
+            inside.peek().is_some() && inside.all(|(_, carried)| *carried)
+        };
+        // Of those, the outermost: what is inside them simply stays inside.
+        let whole = self
+            .groups
+            .iter()
+            .filter(|group| complete(group.id) && !self.group_chain(group.parent).into_iter().any(complete))
+            .map(|group| group.id)
+            .collect();
+        (carried, whole)
+    }
+
+    /// The stack and the groups with everything picked taken out and put
+    /// back, in the order it had, at `at` (a place among the layers left
+    /// behind) and inside `into`.
+    fn gathered(
+        &self,
+        carried: &[bool],
+        whole: &[u64],
+        at: usize,
+        into: u64,
+        mut groups: Vec<LayerGroup>,
+    ) -> (Vec<Layer>, Vec<LayerGroup>) {
+        for group in groups.iter_mut().filter(|group| whole.contains(&group.id)) {
+            group.parent = into;
+        }
+        let (mut moved, mut rest) = (Vec::new(), Vec::new());
+        for (layer, carried) in self.layers.iter().zip(carried) {
+            let mut layer = layer.clone();
+            if !carried {
+                rest.push(layer);
+                continue;
+            }
+            // A layer picked on its own leaves its group; one that travels
+            // inside a whole group keeps its place in it.
+            if !self.group_chain(layer.group).iter().any(|id| whole.contains(id)) {
+                layer.group = into;
+            }
+            moved.push(layer);
+        }
+        rest.splice(at..at, moved);
+        (rest, groups)
+    }
+
+    /// Puts several layers and groups, by their ids, together in a new group
+    /// and returns its id. They keep the order they had; the new group goes
+    /// where the topmost of them was, inside the innermost group that held
+    /// them all. Layers left unpicked in between stay outside, underneath.
+    pub fn group_together(&mut self, layers: &[u64], groups: &[u64]) -> Option<u64> {
+        let (carried, whole) = self.picked(layers, groups);
+        let top = carried.iter().rposition(|carried| *carried)?;
+        // What each picked thing sits in, the outermost group first; the new
+        // group goes in what they all share.
+        let outside_in = |group: u64| {
+            let mut chain = self.group_chain(group);
+            chain.reverse();
+            chain
+        };
+        let loose = self.layers.iter().zip(&carried).filter(|(layer, carried)| {
+            **carried && !self.group_chain(layer.group).iter().any(|id| whole.contains(id))
+        });
+        let holders = loose.map(|(layer, _)| layer.group).chain(whole.iter().map(|id| parent_of(&self.groups, *id)));
+        let mut shared: Option<Vec<u64>> = None;
+        for holder in holders {
+            let chain = outside_in(holder);
+            shared = Some(match shared {
+                Some(shared) => shared.iter().zip(&chain).take_while(|(a, b)| a == b).map(|(a, _)| *a).collect(),
+                None => chain,
+            });
+        }
+        let shared = shared?;
+        let parent = shared.last().copied().unwrap_or(0);
+        // The new group takes the place of the topmost picked thing among
+        // what that group holds: just above it, never inside a neighbour.
+        let upto = match outside_in(self.layers[top].group).get(shared.len()) {
+            Some(child) => self.group_range(*child).map_or(top, |(_, last)| last),
+            None => top,
+        };
+        let at = (0..=upto).filter(|i| !carried[*i]).count();
+        let group = self.fresh_group(parent);
+        let id = group.id;
+        let mut all = self.groups.clone();
+        all.push(group);
+        let (stack, all) = self.gathered(&carried, &whole, at, id, all);
+        self.restack(stack, all).then_some(id)
+    }
+
+    /// Moves several layers and groups, by their ids, to a gap in the stack
+    /// and into a group (zero for none), keeping their order; see
+    /// [`Document::place_layer`]. Nothing happens, and `false` comes back, if
+    /// nothing would move or a group would end up in two pieces or inside itself.
+    pub fn place_together(&mut self, layers: &[u64], groups: &[u64], gap: usize, parent: u64) -> bool {
+        if gap > self.layers.len() || (parent != 0 && self.group(parent).is_none()) {
+            return false;
+        }
+        let (carried, whole) = self.picked(layers, groups);
+        if !carried.contains(&true) || whole.iter().any(|id| self.group_within(parent, *id)) {
+            return false;
+        }
+        let at = (0..gap).filter(|i| !carried[*i]).count();
+        let (stack, all) = self.gathered(&carried, &whole, at, parent, self.groups.clone());
+        let same = all == self.groups && stack.iter().zip(&self.layers).all(|(a, b)| a.id == b.id && a.group == b.group);
+        !same && self.restack(stack, all)
+    }
+
+    /// Deletes several layers and groups, by their ids, with everything the
+    /// groups hold, as one undoable step. At least one layer must be left.
+    pub fn delete_together(&mut self, layers: &[u64], groups: &[u64]) -> bool {
+        let (carried, _) = self.picked(layers, groups);
+        if !carried.contains(&true) || !carried.contains(&false) {
+            return false;
+        }
+        self.checkpoint_layers();
+        // The layer just under the active one takes over if that one goes.
+        let below = (0..self.active_layer).filter(|i| !carried[*i]).count();
+        self.active_layer = if carried[self.active_layer] { below.saturating_sub(1) } else { below };
+        let mut carried = carried.into_iter();
+        self.layers.retain(|_| !carried.next().unwrap_or(false));
+        self.prune_groups();
+        self.mark_dirty(self.bounds());
+        true
     }
 
     /// Puts the active layer in a new group of its own, inside the group it

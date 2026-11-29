@@ -159,6 +159,52 @@ fn shape_ends(shape: Figure, from: Pos2, to: Pos2, regular: bool) -> (Pos2, Pos2
     }
 }
 
+/// One thing picked in the layer list.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pick {
+    /// A layer, by its id.
+    Layer(u64),
+    /// A group, by its id.
+    Group(u64),
+}
+
+/// What was asked for from the menu of a row of the layer list.
+#[derive(Clone, Copy)]
+enum RowMenu {
+    Group,
+    Ungroup,
+    Duplicate,
+    Delete,
+}
+
+/// The menu of a row of the layer list: for one layer, for one group
+/// (`heading`), or for the `many` things picked together.
+fn row_menu(ui: &mut egui::Ui, heading: bool, many: usize, can_delete: bool) -> Option<RowMenu> {
+    let mut chosen = None;
+    let mut entry = |ui: &mut egui::Ui, enabled: bool, text: String, action: RowMenu| {
+        if ui.add_enabled(enabled, egui::Button::new(text)).clicked() {
+            chosen = Some(action);
+            ui.close();
+        }
+    };
+    if many > 1 {
+        entry(ui, true, format!("Agrupar lo seleccionado ({many}) en una carpeta"), RowMenu::Group);
+        ui.separator();
+        entry(ui, can_delete, format!("Eliminar lo seleccionado ({many})"), RowMenu::Delete);
+    } else if heading {
+        entry(ui, true, "Meter en una carpeta nueva".into(), RowMenu::Group);
+        entry(ui, true, "Desagrupar".into(), RowMenu::Ungroup);
+        ui.separator();
+        entry(ui, can_delete, "Eliminar el grupo y su contenido".into(), RowMenu::Delete);
+    } else {
+        entry(ui, true, "Agrupar en una carpeta".into(), RowMenu::Group);
+        entry(ui, true, "Duplicar capa".into(), RowMenu::Duplicate);
+        ui.separator();
+        entry(ui, can_delete, "Eliminar capa".into(), RowMenu::Delete);
+    }
+    chosen
+}
+
 /// What is being dragged in the layer list.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Dragged {
@@ -618,6 +664,10 @@ pub struct SharkPaintApp {
     active_group: Option<u64>,
     /// The layer or group being dragged in the layer list.
     layer_drag: Option<Dragged>,
+    /// Layers and groups picked together in the layer list, by id. Empty
+    /// unless more than one thing is picked; the one in hand is among them.
+    picked_layers: Vec<u64>,
+    picked_groups: Vec<u64>,
     /// The brush and the eraser work on the active layer's mask, not on its pixels.
     mask_editing: bool,
     /// The side panel shows the navigator (a small view of the whole canvas)
@@ -769,6 +819,8 @@ impl SharkPaintApp {
             refs_open: false,
             active_group: None,
             layer_drag: None,
+            picked_layers: Vec::new(),
+            picked_groups: Vec::new(),
             mask_editing: false,
             nav_open: false,
             ref_index: 0,
@@ -1232,6 +1284,129 @@ impl SharkPaintApp {
 
     fn doc_size(&self) -> Vec2 {
         Vec2::new(self.doc.width as f32, self.doc.height as f32)
+    }
+
+    /// The layer or group in hand in the layer list.
+    fn in_hand(&self) -> Pick {
+        match self.active_group {
+            Some(id) => Pick::Group(id),
+            None => Pick::Layer(self.doc.active().id),
+        }
+    }
+
+    /// How many things are picked together in the layer list; one when only
+    /// the layer or group in hand is.
+    fn picked_count(&self) -> usize {
+        (self.picked_layers.len() + self.picked_groups.len()).max(1)
+    }
+
+    fn is_picked(&self, pick: Pick) -> bool {
+        match pick {
+            Pick::Layer(id) => self.picked_layers.contains(&id),
+            Pick::Group(id) => self.picked_groups.contains(&id),
+        }
+    }
+
+    /// Everything chosen in the layer list, as layer ids and group ids: the
+    /// things picked together, or else just the one in hand.
+    fn picks(&self) -> (Vec<u64>, Vec<u64>) {
+        if self.picked_count() > 1 {
+            return (self.picked_layers.clone(), self.picked_groups.clone());
+        }
+        match self.in_hand() {
+            Pick::Layer(id) => (vec![id], Vec::new()),
+            Pick::Group(id) => (Vec::new(), vec![id]),
+        }
+    }
+
+    fn clear_picks(&mut self) {
+        self.picked_layers.clear();
+        self.picked_groups.clear();
+    }
+
+    /// Takes a layer or group in hand: its settings are the ones shown.
+    fn take_in_hand(&mut self, pick: Pick) {
+        match pick {
+            Pick::Group(id) => self.active_group = Some(id),
+            Pick::Layer(id) => {
+                if let Some(index) = self.doc.layers().iter().position(|layer| layer.id == id) {
+                    self.doc.set_active_layer(index);
+                    self.active_group = None;
+                    self.mask_editing = false;
+                }
+            }
+        }
+    }
+
+    /// Adds a row of the layer list to what is picked, or lets go of it
+    /// (Ctrl + click).
+    fn toggle_pick(&mut self, pick: Pick) {
+        let in_hand = self.in_hand();
+        if self.picked_count() < 2 {
+            // Start from what was in hand.
+            (self.picked_layers, self.picked_groups) = self.picks();
+        }
+        let (list, id) = match pick {
+            Pick::Layer(id) => (&mut self.picked_layers, id),
+            Pick::Group(id) => (&mut self.picked_groups, id),
+        };
+        let added = match list.iter().position(|picked| *picked == id) {
+            Some(at) => {
+                list.remove(at);
+                false
+            }
+            None => {
+                list.push(id);
+                true
+            }
+        };
+        if added {
+            self.take_in_hand(pick);
+        } else if pick == in_hand {
+            // The one in hand was let go: another of those picked takes over.
+            let other = self.picked_layers.last().map(|id| Pick::Layer(*id)).or(self.picked_groups.last().map(|id| Pick::Group(*id)));
+            if let Some(other) = other {
+                self.take_in_hand(other);
+            }
+        }
+        if self.picked_count() < 2 {
+            self.clear_picks();
+        }
+    }
+
+    /// Puts what is chosen in the layer list in a new group: everything
+    /// picked together, or the group or layer in hand.
+    fn group_picked(&mut self) {
+        let made = if self.picked_count() > 1 {
+            let (layers, groups) = self.picks();
+            self.doc.group_together(&layers, &groups)
+        } else {
+            // With a group in hand, the new group goes around it.
+            match self.active_group.filter(|id| self.doc.group(*id).is_some()) {
+                Some(id) => self.doc.group_group(id),
+                None => self.doc.group_active_layer(),
+            }
+        };
+        if let Some(id) = made {
+            self.clear_picks();
+            self.active_group = Some(id);
+        }
+    }
+
+    /// Deletes what is chosen in the layer list: everything picked together,
+    /// or the active layer.
+    fn delete_picked(&mut self) {
+        if self.picked_count() > 1 {
+            let (layers, groups) = self.picks();
+            if self.doc.delete_together(&layers, &groups) {
+                self.clear_picks();
+                self.active_group = None;
+            } else {
+                self.status = "No se puede eliminar todo: tiene que quedar al menos una capa.".into();
+            }
+        } else {
+            self.doc.delete_layer();
+        }
     }
 
     fn active_brush(&mut self) -> &mut BrushSettings {
@@ -2876,6 +3051,13 @@ impl SharkPaintApp {
         // The chosen group, if it still exists.
         self.active_group = self.active_group.filter(|&id| self.doc.group(id).is_some());
         let chosen_group = self.active_group;
+        // What is picked together must still be there, with the one in hand among it.
+        self.picked_layers.retain(|id| self.doc.layers().iter().any(|layer| layer.id == *id));
+        self.picked_groups.retain(|id| self.doc.group(*id).is_some());
+        if self.picked_count() < 2 || !self.is_picked(self.in_hand()) {
+            self.clear_picks();
+        }
+        let many = self.picked_count() > 1;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             let tool = |ui: &mut egui::Ui, name: &str, enabled: bool, tip: &str| {
@@ -2889,10 +3071,12 @@ impl SharkPaintApp {
             if tool(ui, "duplicar", true, "Duplicar capa (Ctrl+J)") {
                 commands.push(Command::LayerDuplicate);
             }
-            let tip = if chosen_group.is_some() {
+            let tip = if many {
+                "Agrupar: mete todo lo seleccionado en un grupo nuevo, en el mismo orden"
+            } else if chosen_group.is_some() {
                 "Agrupar: mete este grupo dentro de un grupo nuevo"
             } else {
-                "Agrupar: pone la capa en un grupo nuevo"
+                "Agrupar: pone la capa en un grupo nuevo\n(Ctrl + clic o Mayús + clic en la lista para elegir varias capas)"
             };
             if tool(ui, "carpeta", true, tip) {
                 commands.push(Command::LayerGroup);
@@ -2924,7 +3108,7 @@ impl SharkPaintApp {
                     if tool(ui, "fusionar", active > 0, "Fusionar con la capa inferior") {
                         commands.push(Command::LayerMerge);
                     }
-                    if tool(ui, "quitar", count > 1, "Eliminar capa") {
+                    if tool(ui, "quitar", count > 1, if many { "Eliminar todo lo seleccionado" } else { "Eliminar capa" }) {
                         commands.push(Command::LayerDelete);
                     }
                 }
@@ -3080,8 +3264,27 @@ impl SharkPaintApp {
         let mut select_group = None;
         let mut toggle_group = None;
         let mut fold_group = None;
+        // A right click on a row, and what was asked for from its menu.
+        let mut pointed = None;
+        let mut menu = None;
+        let modifiers = ui.input(|i| i.modifiers);
+        let picked = self.picked_count();
+        let can_delete = {
+            let (layers, groups) = self.picks();
+            let goes = |layer: &sharkpaint::engine::Layer| {
+                layers.contains(&layer.id) || self.doc.group_chain(layer.group).iter().any(|id| groups.contains(id))
+            };
+            !self.doc.layers().iter().all(goes)
+        };
         // Dragging a row to another place in the list.
         let dragging = self.layer_drag;
+        // Dragging one of several picked rows takes them all.
+        let drags_all = picked > 1
+            && match dragging {
+                Some(Dragged::Layer(id)) => self.is_picked(Pick::Layer(id)),
+                Some(Dragged::Group(id)) => self.is_picked(Pick::Group(id)),
+                None => false,
+            };
         let mut started = None;
         let mut drop: Option<ListDrop> = None;
         egui::ScrollArea::vertical().id_salt("lista_capas").auto_shrink([false, false]).show(ui, |ui| {
@@ -3124,8 +3327,11 @@ impl SharkPaintApp {
                         }
                         let painter = ui.painter().with_clip_rect(row);
                         let selected = chosen_group == Some(group.id);
+                        let also = self.picked_groups.contains(&group.id);
                         if selected {
                             painter.rect_filled(row, 4.0, ui.visuals().selection.bg_fill);
+                        } else if also {
+                            painter.rect_filled(row, 4.0, ui.visuals().selection.bg_fill.gamma_multiply(0.5));
                         } else if response.hovered() {
                             painter.rect_filled(row, 4.0, ui.visuals().widgets.hovered.weak_bg_fill);
                         }
@@ -3167,6 +3373,13 @@ impl SharkPaintApp {
                                 select_group = Some(group.id);
                             }
                         }
+                        if response.secondary_clicked() {
+                            pointed = Some(Pick::Group(group.id));
+                        }
+                        let many = if also { picked } else { 1 };
+                        // A group can go as long as some layer is left outside it.
+                        let deletable = if many > 1 { can_delete } else { members < layers.len() };
+                        response.context_menu(|ui| menu = row_menu(ui, true, many, deletable).or(menu));
                     });
                 }
                 if chain.iter().any(folded) {
@@ -3199,8 +3412,11 @@ impl SharkPaintApp {
                     }
                     let painter = ui.painter().with_clip_rect(row);
                     let selected = i == active && chosen_group.is_none();
+                    let also = self.picked_layers.contains(&layer.id);
                     if selected {
                         painter.rect_filled(row, 4.0, ui.visuals().selection.bg_fill);
+                    } else if also {
+                        painter.rect_filled(row, 4.0, ui.visuals().selection.bg_fill.gamma_multiply(0.5));
                     } else if response.hovered() {
                         painter.rect_filled(row, 4.0, ui.visuals().widgets.hovered.weak_bg_fill);
                     }
@@ -3292,8 +3508,14 @@ impl SharkPaintApp {
                         let on_chip = chip.zip(response.interact_pointer_pos()).is_some_and(|(chip, pos)| chip.expand(2.0).contains(pos));
                         select_mask = Some(on_chip);
                     }
+                    if response.secondary_clicked() {
+                        pointed = Some(Pick::Layer(layer.id));
+                    }
+                    let many = if also { picked } else { 1 };
+                    response.context_menu(|ui| menu = row_menu(ui, false, many, if many > 1 { can_delete } else { layers.len() > 1 }).or(menu));
                     // What is being dragged is marked, with its whole group.
                     let carried = match dragging {
+                        _ if drags_all => also || chain.iter().any(|id| self.picked_groups.contains(id)),
                         Some(Dragged::Layer(id)) => id == layer.id,
                         Some(Dragged::Group(id)) => chain.contains(&id),
                         None => false,
@@ -3326,6 +3548,10 @@ impl SharkPaintApp {
             if released || !down {
                 self.layer_drag = None;
                 match (dragged, drop) {
+                    (_, Some(target)) if drags_all => {
+                        let (layers, groups) = self.picks();
+                        self.doc.place_together(&layers, &groups, target.gap, target.group);
+                    }
                     (Dragged::Layer(id), Some(target)) => {
                         if let Some(from) = self.doc.layers().iter().position(|l| l.id == id) {
                             self.doc.place_layer(from, target.gap, target.group);
@@ -3344,13 +3570,52 @@ impl SharkPaintApp {
             self.doc.set_layer_props(i, props, false);
         }
         if let Some(i) = select {
-            self.doc.set_active_layer(i);
-            self.active_group = None;
-            // A click on the row works on the layer; on its chip, on the mask.
-            self.mask_editing = select_mask == Some(true);
+            let id = self.doc.layers()[i].id;
+            if modifiers.shift && self.active_group.is_none() && i != active {
+                // Everything from the layer in hand to this one.
+                let (low, high) = (i.min(active), i.max(active));
+                self.picked_layers = self.doc.layers()[low..=high].iter().map(|layer| layer.id).collect();
+                self.picked_groups.clear();
+            } else if modifiers.command {
+                self.toggle_pick(Pick::Layer(id));
+            } else {
+                self.clear_picks();
+                self.doc.set_active_layer(i);
+                self.active_group = None;
+                // A click on the row works on the layer; on its chip, on the mask.
+                self.mask_editing = select_mask == Some(true);
+            }
         }
         if let Some(id) = select_group {
-            self.active_group = Some(id);
+            if modifiers.command {
+                self.toggle_pick(Pick::Group(id));
+            } else {
+                self.clear_picks();
+                self.active_group = Some(id);
+            }
+        }
+        // A right click on a row that is not among those picked chooses it alone.
+        if let Some(pick) = pointed.filter(|pick| !self.is_picked(*pick)) {
+            self.clear_picks();
+            self.take_in_hand(pick);
+        }
+        match menu {
+            Some(RowMenu::Group) => self.group_picked(),
+            Some(RowMenu::Delete) => match self.active_group.filter(|_| self.picked_count() < 2) {
+                Some(id) => {
+                    if self.doc.delete_together(&[], &[id]) {
+                        self.active_group = None;
+                    }
+                }
+                None => self.delete_picked(),
+            },
+            Some(RowMenu::Ungroup) => {
+                if let Some(id) = self.active_group.take() {
+                    self.doc.ungroup(id);
+                }
+            }
+            Some(RowMenu::Duplicate) => self.doc.duplicate_layer(),
+            None => {}
         }
         if let Some((id, collapsed)) = fold_group {
             self.doc.set_group_collapsed(id, collapsed);
@@ -4504,26 +4769,14 @@ impl SharkPaintApp {
             Command::ClearLayer => self.doc.clear_active_layer(),
             Command::LayerAdd => self.doc.add_layer(),
             Command::LayerDuplicate => self.doc.duplicate_layer(),
-            Command::LayerDelete => {
-                self.doc.delete_layer();
-            }
+            Command::LayerDelete => self.delete_picked(),
             Command::LayerMove(up) => {
                 self.doc.move_layer(up);
             }
             Command::LayerMerge => {
                 self.doc.merge_down();
             }
-            Command::LayerGroup => {
-                // With a group chosen, the new group goes around it; otherwise
-                // around the active layer.
-                let made = match self.active_group.filter(|id| self.doc.group(*id).is_some()) {
-                    Some(id) => self.doc.group_group(id),
-                    None => self.doc.group_active_layer(),
-                };
-                if let Some(id) = made {
-                    self.active_group = Some(id);
-                }
-            }
+            Command::LayerGroup => self.group_picked(),
             Command::Fit => self.fit_pending = true,
             Command::ActualSize => {
                 self.view.zoom = 1.0;

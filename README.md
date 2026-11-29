@@ -26,6 +26,9 @@ No usa navegador embebido: se compila a un único `SharkPaint.exe`.
   los redondos (nombre, tamaño, dureza, espaciado, ángulo, redondez y si la presión
   controla el tamaño o el flujo). El resto de dinámicas de Photoshop no se trasladan.
 - Capas y grupos se reordenan arrastrándolos en la lista.
+- Selección de varias capas: `Ctrl` + clic añade o quita una capa o un grupo, `Mayús` +
+  clic toma todo un tramo. Lo seleccionado se arrastra junto y, con clic derecho, se
+  agrupa en una carpeta conservando su orden, o se elimina.
 - Capas de referencia: el relleno y la varita mágica pueden guiarse solo por las capas
   marcadas como referencia (el lineart), por la capa actual o por todas.
 - Máscaras de capa: ocultan partes de una capa sin borrarlas; el borrador oculta y
