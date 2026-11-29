@@ -2478,3 +2478,158 @@ fn nested_groups_blend_one_inside_another() {
     let worst = picture.iter().zip(&again).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
     assert!(worst <= 2, "largest difference {worst}");
 }
+
+/// How far the drawn line strays from the straight line y = 100, at most,
+/// between two columns: the lowest and highest painted rows.
+fn wobble(doc: &Document, columns: std::ops::Range<i32>) -> f32 {
+    let mut worst: f32 = 0.0;
+    for x in columns {
+        let rows: Vec<i32> = (40..160).filter(|&y| doc.layers()[0].pixel(x, y)[3] > 16_000).collect();
+        let (top, bottom) = (*rows.first().expect("the line reaches this column"), *rows.last().unwrap());
+        worst = worst.max(((top + bottom + 1) as f32 * 0.5 - 100.0).abs());
+    }
+    worst
+}
+
+/// A shaky line from left to right: waves 6 px either side of y = 100, one
+/// every 40 px, fed in steps of `step` pixels.
+fn shaky_line(doc: &mut Document, brush: &BrushSettings, step: f32) {
+    let height = |x: f32| 100.0 + 6.0 * (x * std::f32::consts::TAU / 40.0).sin();
+    doc.begin_stroke(brush, [0, 0, 0], false, StrokePoint::new(20.0, height(20.0), 1.0));
+    let mut x = 20.0;
+    while x < 380.0 {
+        x += step;
+        doc.stroke_to(StrokePoint::new(x, height(x), 1.0));
+    }
+    doc.end_stroke();
+}
+
+#[test]
+fn smoothing_steadies_a_shaky_line() {
+    let raw = hard_brush(4.0);
+    let mut doc = Document::new(400, 200);
+    shaky_line(&mut doc, &raw, 1.0);
+    assert!(wobble(&doc, 60..340) > 5.0, "without smoothing the line shakes as the hand did");
+
+    let smooth = BrushSettings { smoothing: 0.8, ..hard_brush(4.0) };
+    let mut doc = Document::new(400, 200);
+    shaky_line(&mut doc, &smooth, 1.0);
+    let steady = wobble(&doc, 60..340);
+    assert!(steady < 2.0, "smoothed, it keeps close to the middle: {steady}");
+    // The stroke still ends where the pen was lifted.
+    assert!((0..200).any(|y| doc.layers()[0].pixel(379, y)[3] > 16_000), "it catches up with the pen at the end");
+
+    // The same hand on a tablet that reports four times as often draws the same line.
+    let mut dense = Document::new(400, 200);
+    shaky_line(&mut dense, &smooth, 0.25);
+    assert!((wobble(&dense, 60..340) - steady).abs() < 0.6, "the result does not depend on how many samples arrive");
+
+    // Zoomed in, the same setting covers fewer canvas pixels: the line follows the hand more closely.
+    let mut close = Document::new(400, 200);
+    close.view_scale = 8.0;
+    shaky_line(&mut close, &smooth, 1.0);
+    assert!(wobble(&close, 60..340) > steady + 1.5);
+
+    // While the stroke is under way, the line trails behind the pen.
+    let mut doc = Document::new(400, 200);
+    doc.begin_stroke(&smooth, [0, 0, 0], false, StrokePoint::new(20.0, 100.0, 1.0));
+    doc.stroke_to(StrokePoint::new(220.0, 100.0, 1.0));
+    let (x, _) = doc.stroke_pen().unwrap();
+    assert!((178.0..190.0).contains(&x), "some thirty-six pixels behind: {x}");
+    doc.end_stroke();
+    assert!(doc.stroke_pen().is_none());
+    assert!(doc.layers()[0].pixel(219, 100)[3] > 16_000);
+}
+
+/// Share of the canvas a shape covers, out of 1.
+fn painted(doc: &Document) -> f32 {
+    let layer = &doc.layers()[0];
+    let mut total = 0.0;
+    for y in 0..doc.height as i32 {
+        for x in 0..doc.width as i32 {
+            total += layer.pixel(x, y)[3] as f32 / 32768.0;
+        }
+    }
+    total / (doc.width * doc.height) as f32
+}
+
+#[test]
+fn stars_hearts_arrows_and_crosses_are_drawn() {
+    let ink = [200, 0, 0];
+    let on = |doc: &Document, x: i32, y: i32| doc.layers()[0].pixel(x, y)[3] > 30_000;
+    let off = |doc: &Document, x: i32, y: i32| doc.layers()[0].pixel(x, y)[3] == 0;
+
+    // A filled star: its middle and its top tip are painted, the hollows between tips are not.
+    let mut doc = Document::new(200, 200);
+    assert!(doc.draw_shape(Shape::Star, (20.0, 20.0), (180.0, 180.0), ink, 4.0, true, 1.0));
+    assert!(on(&doc, 100, 100) && on(&doc, 100, 30) && on(&doc, 30, 82) && on(&doc, 170, 82));
+    assert!(off(&doc, 60, 40) && off(&doc, 140, 40) && off(&doc, 100, 172) && off(&doc, 25, 140));
+    assert!(off(&doc, 100, 15) && off(&doc, 10, 100), "nothing outside the box");
+    let star = painted(&doc);
+    // Dragged the other way, it stands the same way up.
+    let mut flipped = Document::new(200, 200);
+    flipped.draw_shape(Shape::Star, (180.0, 180.0), (20.0, 20.0), ink, 4.0, true, 1.0);
+    assert_eq!(flipped.render_rgba8(flipped.bounds()), doc.render_rgba8(doc.bounds()));
+    // As an outline, the middle stays empty and the edge is drawn.
+    let mut outline = Document::new(200, 200);
+    assert!(outline.draw_shape(Shape::Star, (20.0, 20.0), (180.0, 180.0), ink, 4.0, false, 1.0));
+    assert!(off(&outline, 100, 100) && on(&outline, 100, 21));
+    assert!(painted(&outline) < star * 0.4);
+    outline.undo();
+    assert_eq!(painted(&outline), 0.0, "one undoable step");
+
+    // A heart: two lobes with a cleft between them, coming to a point at the bottom.
+    let mut doc = Document::new(200, 200);
+    assert!(doc.draw_shape(Shape::Heart, (20.0, 20.0), (180.0, 180.0), ink, 4.0, true, 1.0));
+    assert!(on(&doc, 60, 50) && on(&doc, 140, 50) && on(&doc, 100, 100) && on(&doc, 100, 170));
+    assert!(off(&doc, 100, 24) && off(&doc, 30, 150) && off(&doc, 170, 150));
+    for y in 0..200 {
+        for x in 0..100 {
+            let (left, right) = (doc.layers()[0].pixel(x, y)[3] as i32, doc.layers()[0].pixel(199 - x, y)[3] as i32);
+            assert!((left - right).abs() < 3000, "the two halves match at {x}, {y}");
+        }
+    }
+
+    // An X: both diagonals and the middle, with the four sides left open.
+    let mut doc = Document::new(200, 200);
+    assert!(doc.draw_shape(Shape::Cross, (20.0, 20.0), (180.0, 180.0), ink, 4.0, true, 1.0));
+    assert!(on(&doc, 100, 100) && on(&doc, 40, 40) && on(&doc, 160, 40) && on(&doc, 40, 160) && on(&doc, 160, 160));
+    assert!(off(&doc, 100, 30) && off(&doc, 100, 170) && off(&doc, 30, 100) && off(&doc, 170, 100));
+
+    // An arrow points where it was dragged: a shaft as thick as asked, and a wider head at the far end.
+    let mut doc = Document::new(300, 100);
+    assert!(doc.draw_shape(Shape::Arrow, (30.0, 50.0), (270.0, 50.0), ink, 10.0, false, 1.0));
+    assert!(on(&doc, 40, 50) && on(&doc, 150, 47) && on(&doc, 150, 53) && off(&doc, 150, 58) && off(&doc, 150, 42));
+    assert!(on(&doc, 240, 60) && on(&doc, 240, 40), "the head is wider than the shaft");
+    assert!(on(&doc, 266, 50) && off(&doc, 268, 56) && off(&doc, 275, 50), "and comes to a point at the end");
+    assert!(off(&doc, 40, 60), "no head at the start");
+    let mut both = Document::new(300, 100);
+    assert!(both.draw_shape(Shape::DoubleArrow, (30.0, 50.0), (270.0, 50.0), ink, 10.0, false, 1.0));
+    assert!(on(&both, 60, 60) && on(&both, 240, 60) && on(&both, 34, 50) && off(&both, 32, 56) && on(&both, 150, 50));
+    // Upwards works as well as sideways, and an arrow with no length draws nothing.
+    let mut up = Document::new(100, 300);
+    assert!(up.draw_shape(Shape::Arrow, (50.0, 270.0), (50.0, 30.0), ink, 10.0, false, 1.0));
+    assert!(on(&up, 50, 150) && on(&up, 60, 60) && on(&up, 50, 34) && off(&up, 60, 260));
+    assert!(!up.draw_shape(Shape::Arrow, (50.0, 50.0), (50.0, 50.0), ink, 10.0, false, 1.0));
+
+    // The triangles used to show a shape filled cover it exactly, notches and all.
+    for shape in [Shape::Star, Shape::Heart, Shape::Cross, Shape::Arrow, Shape::DoubleArrow] {
+        let points = shape.outline((20.0, 30.0), (180.0, 150.0), 12.0).unwrap();
+        let cross = |a: (f32, f32), b: (f32, f32), c: (f32, f32)| ((b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)) * 0.5;
+        let whole: f32 = (0..points.len()).map(|i| {
+            let (p, q) = (points[i], points[(i + 1) % points.len()]);
+            (p.0 * q.1 - q.0 * p.1) * 0.5
+        }).sum();
+        let triangles = Shape::triangles(&points);
+        let covered: f32 = triangles.iter().map(|t| cross(points[t[0]], points[t[1]], points[t[2]]).abs()).sum();
+        assert!((covered - whole.abs()).abs() < whole.abs() * 0.001, "{shape:?}: {covered} of {whole}");
+        assert_eq!(triangles.len(), points.len() - 2, "{shape:?}");
+    }
+    assert!(Shape::Line.outline((0.0, 0.0), (9.0, 9.0), 2.0).is_none());
+
+    // A big filled shape matches its outline all the way through, and stays inside the selection.
+    let mut doc = Document::new(600, 600);
+    doc.select_polygon_with(&rect_points(0.0, 0.0, 300.0, 600.0), SelectMode::Replace);
+    assert!(doc.draw_shape(Shape::Heart, (10.0, 10.0), (590.0, 590.0), ink, 4.0, true, 1.0));
+    assert!(on(&doc, 150, 150) && on(&doc, 250, 300) && on(&doc, 290, 500) && off(&doc, 310, 300) && off(&doc, 450, 150));
+}

@@ -107,6 +107,9 @@ pub struct Document {
     pub paper: [u8; 3],
     /// Lines across which brush and eraser strokes are mirrored.
     pub symmetry: Symmetry,
+    /// Screen pixels per canvas pixel in the view being drawn in. Stroke
+    /// smoothing is measured on screen, so it feels the same at any zoom.
+    pub view_scale: f32,
     stroke: Option<ActiveStroke>,
     pub(super) smudge: Option<SmudgeStroke>,
     pub(super) moving: Option<MoveSession>,
@@ -153,6 +156,7 @@ impl Document {
             stroke_on_mask: false,
             paper: [255, 255, 255],
             symmetry: Symmetry::OFF,
+            view_scale: 1.0,
             stroke: None,
             smudge: None,
             moving: None,
@@ -655,17 +659,23 @@ impl Document {
             return;
         }
         let selection = self.selection.clone();
-        let symmetry = self.symmetry;
+        let (symmetry, scale) = (self.symmetry, self.view_scale);
         let layer = &mut self.layers[li];
         let (stroke, rect) = match layer.mask.as_deref_mut().filter(|_| on_mask) {
             // On the mask, erasing hides and painting brings back: the mask
             // holds what is hidden, so the two swap, and colour plays no part.
-            Some(mask) => ActiveStroke::begin(li, mask, brush, [0, 0, 0], !erase, selection, symmetry, p),
-            None => ActiveStroke::begin(li, layer, brush, color, erase, selection, symmetry, p),
+            Some(mask) => ActiveStroke::begin(li, mask, brush, [0, 0, 0], !erase, selection, symmetry, scale, p),
+            None => ActiveStroke::begin(li, layer, brush, color, erase, selection, symmetry, scale, p),
         };
         self.stroke = Some(stroke);
         self.stroke_on_mask = on_mask;
         self.mark_dirty(rect);
+    }
+
+    /// Where a stroke in progress has been drawn up to. With smoothing this
+    /// trails behind the last point given.
+    pub fn stroke_pen(&self) -> Option<(f32, f32)> {
+        self.stroke.as_ref().map(|stroke| stroke.pen())
     }
 
     pub fn stroke_to(&mut self, p: StrokePoint) {

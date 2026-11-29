@@ -170,7 +170,8 @@ pub struct BrushSettings {
     pub hardness: f32,
     /// Distance between dabs as a fraction of the tip diameter.
     pub spacing: f32,
-    /// Stroke stabilisation (0 = raw input, 1 = heaviest smoothing).
+    /// Stroke smoothing (0 = raw input, 1 = heaviest): how far the line
+    /// trails behind the pen, see [`BrushSettings::lag`].
     pub smoothing: f32,
     /// Pen pressure scales the tip size.
     pub pressure_size: bool,
@@ -241,6 +242,14 @@ impl BrushSettings {
             drag: 0.5,
             blend: BlendMode::Normal,
         }
+    }
+
+    /// How far the stroke trails behind the pen, in screen pixels: what
+    /// `smoothing` comes to. Light settings steady the hand; heavy ones draw
+    /// long, calm curves.
+    pub fn lag(&self) -> f32 {
+        const FULL: f32 = 70.0;
+        FULL * self.smoothing.clamp(0.0, 1.0).powi(3)
     }
 
     /// Tip diameter for a given pressure.

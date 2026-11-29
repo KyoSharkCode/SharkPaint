@@ -139,14 +139,15 @@ impl SelectShape {
 }
 
 /// The two ends of a shape dragged from `from` to `to`. `regular` makes
-/// rectangles square, ellipses round and lines snap to steps of 45°.
+/// the box square (a round ellipse, an even star) and snaps lines and arrows
+/// to steps of 45°.
 fn shape_ends(shape: Figure, from: Pos2, to: Pos2, regular: bool) -> (Pos2, Pos2) {
     if !regular {
         return (from, to);
     }
     let delta = to - from;
     match shape {
-        Figure::Line => {
+        _ if shape.is_directed() => {
             let step = std::f32::consts::FRAC_PI_4;
             let angle = (delta.y.atan2(delta.x) / step).round() * step;
             (from, from + Vec2::new(angle.cos(), angle.sin()) * delta.length())
@@ -650,6 +651,8 @@ pub struct SharkPaintApp {
     symmetry_center: Option<Pos2>,
     /// The pointer is moving the symmetry lines.
     symmetry_dragging: bool,
+    /// Frames for which a plain cursor has been left under the hidden one.
+    cursor_parked: u8,
     /// The next press on the canvas places the symmetry lines, whatever tool is in hand.
     symmetry_placing: bool,
     /// When and at which document revision the recovery file was last written.
@@ -672,8 +675,14 @@ impl SharkPaintApp {
         egui_extras::install_image_loaders(&cc.egui_ctx);
         // Ctrl +/- must zoom the canvas, not scale the whole interface.
         cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
-        let mut eraser = BrushPreset::Marcador.settings();
-        eraser.opacity = 1.0;
+        // The eraser follows the pen: press harder for a wider stroke.
+        let eraser = BrushSettings {
+            opacity: 1.0,
+            smoothing: 0.0,
+            pressure_size: true,
+            min_size: 0.15,
+            ..BrushPreset::Marcador.settings()
+        };
         let mut app = SharkPaintApp {
             doc: Document::new(DEFAULT_SIZE[0], DEFAULT_SIZE[1]),
             view: View::default(),
@@ -777,6 +786,7 @@ impl SharkPaintApp {
             symmetry_horizontal: false,
             symmetry_center: None,
             symmetry_dragging: false,
+            cursor_parked: 0,
             symmetry_placing: false,
             autosave_time: 0.0,
             autosave_revision: 0,
@@ -2630,19 +2640,30 @@ impl SharkPaintApp {
             Tool::Forma => {
                 ui.set_width(248.0);
                 ui.horizontal_wrapped(|ui| {
-                    for (shape, name) in [(Figure::Line, "Línea"), (Figure::Rectangle, "Rectángulo"), (Figure::Ellipse, "Elipse")] {
+                    for shape in Figure::ALL {
+                        let name = match shape {
+                            Figure::Line => "Línea",
+                            Figure::Rectangle => "Rectángulo",
+                            Figure::Ellipse => "Elipse",
+                            Figure::Star => "Estrella",
+                            Figure::Heart => "Corazón",
+                            Figure::Arrow => "Flecha",
+                            Figure::DoubleArrow => "Flecha doble",
+                            Figure::Cross => "X",
+                        };
                         ui.selectable_value(&mut self.shape_kind, shape, name);
                     }
                 });
                 ui.add_space(4.0);
-                ui.add_enabled_ui(self.shape_kind != Figure::Line, |ui| {
+                ui.add_enabled_ui(self.shape_kind.can_fill(), |ui| {
                     ui.checkbox(&mut self.shape_filled, "Rellena").on_hover_text("Desmarcado, dibuja solo el contorno");
                 });
-                let outlined = self.shape_kind == Figure::Line || !self.shape_filled;
+                // Lines, outlines and the shaft of an arrow have a thickness.
+                let has_width = !self.shape_kind.can_fill() || !self.shape_filled;
                 egui::Grid::new("forma").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
                     ui.label("Grosor");
                     ui.add_enabled(
-                        outlined,
+                        has_width,
                         egui::Slider::new(&mut self.shape_width, 1.0..=200.0).logarithmic(true).fixed_decimals(0).suffix(" px"),
                     );
                     ui.end_row();
@@ -2651,7 +2672,7 @@ impl SharkPaintApp {
                     ui.end_row();
                 });
                 ui.label("Arrastra sobre el lienzo para dibujar con el color elegido.");
-                ui.label("Mayús: cuadrado, círculo o línea a 45°.");
+                ui.label("Mayús: proporciones iguales; líneas y flechas a 45°.");
                 return;
             }
             Tool::Texto => {
@@ -2755,14 +2776,27 @@ impl SharkPaintApp {
             };
             caption(ui, "Tamaño");
             ui.add(egui::Slider::new(&mut b.size, 1.0..=MAX_BRUSH_SIZE).logarithmic(true).fixed_decimals(0).suffix(" px"));
-            let rows: Vec<(&str, &mut f32, f32)> = if smudging {
-                vec![("Intensidad", &mut b.flow, 0.01), ("Dureza", &mut b.hardness, 0.0)]
+            let rows: Vec<(&str, &mut f32, f32, &str)> = if smudging {
+                vec![("Intensidad", &mut b.flow, 0.01, ""), ("Dureza", &mut b.hardness, 0.0, "")]
             } else {
-                vec![("Opacidad", &mut b.opacity, 0.01), ("Flujo", &mut b.flow, 0.01), ("Dureza", &mut b.hardness, 0.0)]
+                vec![
+                    ("Opacidad", &mut b.opacity, 0.01, ""),
+                    ("Flujo", &mut b.flow, 0.01, ""),
+                    ("Dureza", &mut b.hardness, 0.0, ""),
+                    (
+                        "Suavizado",
+                        &mut b.smoothing,
+                        0.0,
+                        "Estabiliza el pulso: la línea sigue al lápiz con un poco de retraso\ny sale más limpia. Al levantar el lápiz, llega hasta donde lo dejaste.",
+                    ),
+                ]
             };
-            for (label, value, min) in rows {
+            for (label, value, min, hint) in rows {
                 caption(ui, label);
-                ui.add(egui::Slider::new(value, min..=1.0).custom_formatter(percent));
+                let slider = ui.add(egui::Slider::new(value, min..=1.0).custom_formatter(percent));
+                if !hint.is_empty() {
+                    slider.on_hover_text(hint);
+                }
             }
         }
 
@@ -2775,9 +2809,6 @@ impl SharkPaintApp {
                 egui::Grid::new("ajustes").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
                     ui.label("Espaciado");
                     ui.add(egui::Slider::new(&mut b.spacing, 0.01..=2.0).custom_formatter(percent));
-                    ui.end_row();
-                    ui.label("Estabilizador");
-                    ui.add(egui::Slider::new(&mut b.smoothing, 0.0..=0.95).custom_formatter(percent));
                     ui.end_row();
                 });
                 ui.checkbox(&mut self.symmetry, "Simetría")
@@ -3421,6 +3452,7 @@ impl SharkPaintApp {
             self.note_color();
         }
         let brush = self.active_brush().clone();
+        self.doc.view_scale = self.view.zoom;
         let point = StrokePoint::new(at.x, at.y, pressure);
         match self.tool {
             Tool::Difuminar => self.doc.begin_smudge(&brush, point),
@@ -4053,6 +4085,7 @@ impl SharkPaintApp {
             let ink = Color32::from_rgb(self.color[0], self.color[1], self.color[2]).gamma_multiply(self.shape_opacity);
             let stroke = Stroke::new((self.shape_width * self.view.zoom).max(1.0), ink);
             let rect = Rect::from_two_pos(from, to);
+            let corners = self.shape_kind.outline((from.x, from.y), (to.x, to.y), self.shape_width);
             let points: Vec<Pos2> = match self.shape_kind {
                 Figure::Line => vec![screen(from), screen(to)],
                 Figure::Rectangle => [rect.left_top(), rect.right_top(), rect.right_bottom(), rect.left_bottom()].map(screen).to_vec(),
@@ -4062,10 +4095,24 @@ impl SharkPaintApp {
                         screen(rect.center() + Vec2::new(rect.width() * 0.5 * a.cos(), rect.height() * 0.5 * a.sin()))
                     })
                     .collect(),
+                _ => corners.iter().flatten().map(|&(x, y)| screen(Pos2::new(x, y))).collect(),
             };
             match self.shape_kind {
                 Figure::Line => {
                     painter.line_segment([points[0], points[1]], stroke);
+                }
+                _ if points.len() < 3 => {}
+                // Stars, hearts, arrows and crosses have notches: they are
+                // filled triangle by triangle.
+                _ if corners.is_some() && (self.shape_filled || !self.shape_kind.can_fill()) => {
+                    let mut mesh = Mesh::default();
+                    for point in &points {
+                        mesh.colored_vertex(*point, ink);
+                    }
+                    for [a, b, c] in Figure::triangles(corners.as_deref().unwrap_or_default()) {
+                        mesh.add_triangle(a as u32, b as u32, c as u32);
+                    }
+                    painter.add(Shape::mesh(mesh));
                 }
                 _ if self.shape_filled => {
                     painter.add(Shape::convex_polygon(points, ink, Stroke::NONE));
@@ -4139,27 +4186,70 @@ impl SharkPaintApp {
             }
         }
 
-        // Brush outline in place of the system cursor.
-        if let Some(pos) = hover.filter(|p| over_canvas(*p)) {
-            if navigating {
-                ctx.set_cursor_icon(if rotating { CursorIcon::Alias } else { CursorIcon::Grab });
-            } else if alt || self.symmetry_placing || matches!(self.tool, Tool::Cuentagotas | Tool::Relleno | Tool::Seleccion | Tool::Forma | Tool::Texto) {
-                ctx.set_cursor_icon(CursorIcon::Crosshair);
-            } else if self.tool == Tool::Mover {
-                ctx.set_cursor_icon(CursorIcon::Move);
-            } else if self.tool == Tool::Transformar {
-                ctx.set_cursor_icon(CursorIcon::Default);
-            } else {
-                debug_assert!(self.tool.has_tip());
-                let radius = self.active_brush().size * 0.5 * self.view.zoom;
-                if radius >= 4.0 {
-                    ctx.set_cursor_icon(CursorIcon::None);
-                    painter.circle_stroke(pos, radius, Stroke::new(2.0, Color32::from_black_alpha(160)));
-                    painter.circle_stroke(pos, radius, Stroke::new(1.0, Color32::WHITE));
-                } else {
-                    ctx.set_cursor_icon(CursorIcon::Crosshair);
-                }
+        // With smoothing, the line trails the pen: a thread joins the two.
+        if let (Some((x, y)), Some(pos)) = (self.doc.stroke_pen(), hover) {
+            let pen = self.view.to_screen(Pos2::new(x, y), viewport, doc_size);
+            if pen.distance(pos) > 6.0 {
+                painter.line_segment([pen, pos], Stroke::new(2.0, Color32::from_black_alpha(70)));
+                painter.line_segment([pen, pos], Stroke::new(1.0, Color32::from_white_alpha(170)));
             }
+        }
+
+        // Each tool has its own cursor over the canvas.
+        let Some(pos) = hover.filter(|p| over_canvas(*p)) else {
+            self.cursor_parked = 0;
+            return;
+        };
+        let pressed = ctx.input(|i| i.pointer.primary_down());
+        // The system shape, and the icon of the tool shown beside the pointer.
+        let (shape, badge) = if navigating {
+            (if rotating { CursorIcon::Alias } else if pressed { CursorIcon::Grabbing } else { CursorIcon::Grab }, None)
+        } else if alt {
+            // Alt takes a colour whatever tool is in hand.
+            (CursorIcon::Crosshair, Some("cuentagotas"))
+        } else if self.symmetry_placing {
+            (CursorIcon::Crosshair, None)
+        } else {
+            match self.tool {
+                Tool::Pincel => (CursorIcon::Crosshair, None),
+                Tool::Borrador => (CursorIcon::Crosshair, Some("borrador")),
+                Tool::Difuminar => (CursorIcon::Crosshair, Some("difuminar")),
+                Tool::Relleno => (CursorIcon::Crosshair, Some("relleno")),
+                Tool::Cuentagotas => (CursorIcon::Crosshair, Some("cuentagotas")),
+                Tool::Seleccion => (CursorIcon::Crosshair, Some("seleccion")),
+                Tool::Forma => (CursorIcon::Crosshair, Some("forma")),
+                Tool::Mover => (CursorIcon::Move, None),
+                Tool::Transformar => (CursorIcon::Default, None),
+                Tool::Texto => (CursorIcon::Text, None),
+            }
+        };
+        // Painting tools show the size of their tip in place of the system cursor.
+        let tip = self.tool.has_tip() && !navigating && !alt && !self.symmetry_placing;
+        let radius = if tip { self.active_brush().size * 0.5 * self.view.zoom } else { 0.0 };
+        if radius >= 4.0 {
+            painter.circle_stroke(pos, radius, Stroke::new(2.0, Color32::from_black_alpha(160)));
+            painter.circle_stroke(pos, radius, Stroke::new(1.0, Color32::WHITE));
+            // A pen does not always let the system cursor be hidden, and what
+            // stays on screen is the last shape it had. So a plain cross is
+            // left there first, never the cursor of the tool used before.
+            if self.cursor_parked < 2 {
+                self.cursor_parked += 1;
+                ctx.set_cursor_icon(CursorIcon::Crosshair);
+                ctx.request_repaint();
+            } else {
+                ctx.set_cursor_icon(CursorIcon::None);
+            }
+        } else {
+            self.cursor_parked = 0;
+            ctx.set_cursor_icon(shape);
+        }
+        // The tool's icon rides beside the pointer, out of the way while drawing.
+        if let Some(name) = badge.filter(|_| !(tip && pressed)) {
+            let at = Rect::from_min_size(pos + Vec2::new(11.0, 11.0), Vec2::splat(16.0));
+            for offset in [Vec2::new(1.0, 0.0), Vec2::new(-1.0, 0.0), Vec2::new(0.0, 1.0), Vec2::new(0.0, -1.0)] {
+                icon(name, 16.0, Color32::from_black_alpha(200)).paint_at(ui, at.translate(offset));
+            }
+            icon(name, 16.0, Color32::WHITE).paint_at(ui, at);
         }
     }
 
