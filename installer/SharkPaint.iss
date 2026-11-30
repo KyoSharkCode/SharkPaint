@@ -69,4 +69,6 @@ Root: HKA; Subkey: "Software\Classes\SharkPaint.Proyecto\DefaultIcon"; ValueType
 Root: HKA; Subkey: "Software\Classes\SharkPaint.Proyecto\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\SharkPaint.exe"" ""%1"""
 
 [Run]
-Filename: "{app}\SharkPaint.exe"; Description: "Abrir SharkPaint"; Flags: nowait postinstall skipifsilent
+; Sin skipifsilent: también se abre tras una instalación silenciosa, como SharkCut
+; (así la instala el instalador del conjunto de aplicaciones Shark).
+Filename: "{app}\SharkPaint.exe"; Description: "Abrir SharkPaint"; Flags: nowait postinstall
