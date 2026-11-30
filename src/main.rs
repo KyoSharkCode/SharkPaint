@@ -6,6 +6,7 @@ mod brushes;
 mod dpi_fix;
 mod icons;
 mod settings;
+mod theme;
 mod view;
 
 fn main() -> eframe::Result {
