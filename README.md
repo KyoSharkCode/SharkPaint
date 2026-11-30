@@ -26,6 +26,9 @@ No usa navegador embebido: se compila a un único `SharkPaint.exe`.
   los redondos (nombre, tamaño, dureza, espaciado, ángulo, redondez y si la presión
   controla el tamaño o el flujo). El resto de dinámicas de Photoshop no se trasladan.
 - Capas y grupos se reordenan arrastrándolos en la lista.
+- Selección de varias capas: `Ctrl` + clic añade o quita una capa o un grupo, `Mayús` +
+  clic toma todo un tramo. Lo seleccionado se arrastra junto y, con clic derecho, se
+  agrupa en una carpeta conservando su orden, o se elimina.
 - Capas de referencia: el relleno y la varita mágica pueden guiarse solo por las capas
   marcadas como referencia (el lineart), por la capa actual o por todas.
 - Máscaras de capa: ocultan partes de una capa sin borrarlas; el borrador oculta y
@@ -53,6 +56,8 @@ No usa navegador embebido: se compila a un único `SharkPaint.exe`.
 - Suavizado del trazo: la línea sigue al lápiz con un poco de retraso para estabilizar
   el pulso, igual a cualquier zoom y con cualquier tableta.
 - Cursor propio de cada herramienta sobre el lienzo.
+- Aspecto compartido con SharkCut: tema «Marea Profunda», con paneles en tarjetas, acento
+  turquesa y la tipografía del sistema.
 - Texto con la fuente incluida o las instaladas en el equipo, en capas de texto que
   se pueden reescribir hasta que se convierten en imagen.
 - Navegador (`F7`, pestaña junto al color): miniatura del lienzo completo que marca la zona visible;
@@ -78,8 +83,7 @@ No usa navegador embebido: se compila a un único `SharkPaint.exe`.
 
 - Abrir y guardar `.ora` y `.kra`.
 - Importar papeles propios para la textura de los pinceles.
-- Rediseño del icono (el pincel actual es provisional), junto con la actualización
-  visual de SharkCut (versión 0.2.0).
+- Revisar el icono de la aplicación (el pincel actual se mantiene por ahora).
 
 ## Atajos
 
@@ -156,6 +160,8 @@ cargo test
   por código.
 - `src/settings.rs`: preferencias guardadas entre sesiones y archivo de recuperación.
 - `src/icons.rs`: iconos de la interfaz (trazos vectoriales, mismo estilo que SharkCut).
+- `src/theme.rs`: tema «Marea Profunda», el mismo de SharkCut: colores, tipografía, medidas
+  y los controles propios (deslizador, pestañas, casillas, botones de icono).
 - `src/engine/tools.rs`: relleno, difuminar, mover y transformar capa, insertar imágenes.
 - `src/engine/shapes.rs`, `src/engine/text.rs`: formas básicas y texto.
 - `src/engine/psd.rs`, `src/engine/abr.rs`: documentos y pinceles de Photoshop.

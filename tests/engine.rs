@@ -2633,3 +2633,120 @@ fn stars_hearts_arrows_and_crosses_are_drawn() {
     assert!(doc.draw_shape(Shape::Heart, (10.0, 10.0), (590.0, 590.0), ink, 4.0, true, 1.0));
     assert!(on(&doc, 150, 150) && on(&doc, 250, 300) && on(&doc, 290, 500) && off(&doc, 310, 300) && off(&doc, 450, 150));
 }
+
+/// The ids of the layers with these numbers ("Capa 2" is 2).
+fn layer_ids(doc: &Document, numbers: &[usize]) -> Vec<u64> {
+    let named = |n: &usize| doc.layers().iter().find(|layer| layer.props.name == format!("Capa {n}")).unwrap().id;
+    numbers.iter().map(named).collect()
+}
+
+/// Five layers: 2, 3 and 4 in group A, with 3 alone in group B inside it.
+fn nested_five() -> (Document, u64, u64) {
+    let mut doc = five_layers();
+    doc.set_active_layer(1);
+    let a = doc.group_active_layer().unwrap();
+    rename_group(&mut doc, a, "A");
+    doc.set_active_layer(2);
+    assert!(doc.move_layer(false));
+    let b = doc.group_active_layer().unwrap();
+    rename_group(&mut doc, b, "B");
+    doc.set_active_layer(3);
+    assert!(doc.move_layer(false));
+    assert_eq!(nesting(&doc), ["1", "2:A", "3:A/B", "4:A", "5"]);
+    (doc, a, b)
+}
+
+#[test]
+fn several_layers_are_grouped_together_in_their_order() {
+    // Loose layers picked apart from each other: the group goes where the
+    // topmost was, and the layer between them stays outside, underneath.
+    let mut doc = five_layers();
+    let picture = doc.render_rgba8(doc.bounds());
+    doc.set_active_layer(3);
+    let made = doc.group_together(&layer_ids(&doc, &[4, 2]), &[]).unwrap();
+    rename_group(&mut doc, made, "N");
+    assert_eq!(nesting(&doc), ["1", "3", "2:N", "4:N", "5"]);
+    assert_eq!(doc.active().props.name, "Capa 4", "the layer in hand stays in hand");
+    doc.undo();
+    doc.undo();
+    assert_eq!(nesting(&doc), ["1", "2", "3", "4", "5"]);
+    assert_eq!(doc.render_rgba8(doc.bounds()), picture);
+    assert!(doc.group_together(&[], &[]).is_none() && doc.group_together(&[12345], &[]).is_none());
+
+    // Two layers of the same folder: the new one is made inside it.
+    let (mut doc, a, b) = nested_five();
+    let made = doc.group_together(&layer_ids(&doc, &[2, 4]), &[]).unwrap();
+    rename_group(&mut doc, made, "N");
+    assert_eq!(nesting(&doc), ["1", "3:A/B", "2:A/N", "4:A/N", "5"]);
+    assert_eq!(doc.group(made).unwrap().parent, a);
+
+    // A layer inside a folder with one outside: the new group goes at the
+    // level they share. Every layer of B was picked, so B goes along whole.
+    let (mut doc, ..) = nested_five();
+    let made = doc.group_together(&layer_ids(&doc, &[3, 5]), &[]).unwrap();
+    rename_group(&mut doc, made, "N");
+    assert_eq!(nesting(&doc), ["1", "2:A", "4:A", "3:N/B", "5:N"]);
+    assert_eq!(doc.group(b).unwrap().parent, made);
+
+    // When the topmost one sits deep in a folder, the new group lands just
+    // above that folder, never in the middle of it.
+    let (mut doc, ..) = nested_five();
+    let made = doc.group_together(&layer_ids(&doc, &[1, 3]), &[]).unwrap();
+    rename_group(&mut doc, made, "N");
+    assert_eq!(nesting(&doc), ["2:A", "4:A", "1:N", "3:N/B", "5"]);
+
+    // Picking every layer of a folder takes the folder, with what is in it, as it is.
+    let (mut doc, a, b) = nested_five();
+    let made = doc.group_together(&layer_ids(&doc, &[2, 3, 4, 5]), &[]).unwrap();
+    rename_group(&mut doc, made, "N");
+    assert_eq!(nesting(&doc), ["1", "2:N/A", "3:N/A/B", "4:N/A", "5:N"]);
+    assert_eq!((doc.group(a).unwrap().parent, doc.group(b).unwrap().parent), (made, a));
+    doc.undo();
+    doc.undo();
+    assert_eq!(nesting(&doc), ["1", "2:A", "3:A/B", "4:A", "5"]);
+
+    // A folder picked by its heading goes whole too, next to a loose layer.
+    let made = doc.group_together(&layer_ids(&doc, &[1]), &[a]).unwrap();
+    rename_group(&mut doc, made, "N");
+    assert_eq!(nesting(&doc), ["1:N", "2:N/A", "3:N/A/B", "4:N/A", "5"]);
+    // The picture is the same however the layers are filed.
+    let (plain, _, _) = nested_five();
+    assert_eq!(doc.render_rgba8(doc.bounds()), plain.render_rgba8(plain.bounds()));
+}
+
+#[test]
+fn several_layers_move_and_go_together() {
+    // Dragged to the top as one, in the order they had.
+    let mut doc = five_layers();
+    assert!(doc.place_together(&layer_ids(&doc, &[1, 3]), &[], 5, 0));
+    assert_eq!(nesting(&doc), ["2", "4", "5", "1", "3"]);
+    assert!(!doc.place_together(&layer_ids(&doc, &[1, 3]), &[], 5, 0), "already there");
+    assert!(!doc.place_together(&layer_ids(&doc, &[1, 3]), &[], 4, 0), "between themselves is the same place");
+    doc.undo();
+    assert_eq!(nesting(&doc), ["1", "2", "3", "4", "5"]);
+
+    // Into a folder, and with a folder among what is dragged.
+    let (mut doc, a, b) = nested_five();
+    assert!(doc.place_together(&layer_ids(&doc, &[1, 5]), &[], 2, a));
+    assert_eq!(nesting(&doc), ["2:A", "1:A", "5:A", "3:A/B", "4:A"]);
+    assert!(doc.place_together(&layer_ids(&doc, &[2]), &[b], 5, 0));
+    assert_eq!(nesting(&doc), ["1:A", "5:A", "4:A", "2", "3:B"]);
+    assert_eq!(doc.group(b).unwrap().parent, 0);
+    // Not where it would cut a folder in two, nor a folder into itself.
+    assert!(!doc.place_together(&layer_ids(&doc, &[2]), &[b], 1, 0));
+    assert!(!doc.place_together(&layer_ids(&doc, &[2]), &[a], 1, a));
+    assert!(!doc.place_together(&[], &[], 0, 0));
+
+    // Deleted in one step; the layer under the one in hand takes over.
+    let (mut doc, a, b) = nested_five();
+    doc.set_active_layer(3);
+    assert!(doc.delete_together(&layer_ids(&doc, &[4, 1]), &[b]));
+    assert_eq!(nesting(&doc), ["2:A", "5"]);
+    assert_eq!(doc.active().props.name, "Capa 2");
+    assert!(doc.group(b).is_none() && doc.group(a).is_some());
+    assert!(!doc.delete_together(&layer_ids(&doc, &[2, 5]), &[]), "one layer must be left");
+    assert!(!doc.delete_together(&[], &[]));
+    doc.undo();
+    assert_eq!(nesting(&doc), ["1", "2:A", "3:A/B", "4:A", "5"]);
+    assert_eq!(doc.active().props.name, "Capa 4");
+}
