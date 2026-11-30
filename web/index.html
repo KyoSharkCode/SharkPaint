@@ -98,6 +98,31 @@
   .apoyo { text-align: center; }
   .apoyo p { color: var(--espuma); font-size: 15px; margin: 0 0 22px; }
   .boton.oro { background: var(--oro); }
+  /* SharkTools: la suite que instala todas las apps */
+  .suite { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 22px; margin-top: 44px;
+    background: var(--pegatina); border-radius: 24px; padding: 22px 26px;
+    box-shadow: 0 0 0 5px var(--lavanda), 0 0 0 10px var(--abisal), 0 10px 0 10px var(--abisal);
+    transform: rotate(.6deg); }
+  .suite img { width: 68px; height: 68px; border-radius: 16px; flex: none; }
+  .suite .texto { flex: 1 1 280px; }
+  .suite h3 { font-family: "Fredoka", sans-serif; font-weight: 700; font-size: 24px; margin: 8px 0 4px; color: var(--perla); }
+  .suite p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--espuma); }
+  .suite p a { color: var(--bioluz); }
+  .boton.menor { font-size: 18px; padding: 13px 22px; border-radius: 16px; background: var(--lavanda);
+    box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--abisal), 0 6px 0 6px var(--abisal); }
+  /* Botones del pie: pegatinas pequeñas */
+  .pie-botones { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px 20px; margin: 22px 0 30px; }
+  .pegatina { display: inline-flex; align-items: center; gap: 8px; text-decoration: none;
+    font-family: "Fredoka", sans-serif; font-weight: 600; font-size: 15px; color: var(--perla);
+    background: var(--pegatina); padding: 10px 18px; border-radius: 14px;
+    box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--abisal), 0 6px 0 6px var(--abisal);
+    transition: transform .2s cubic-bezier(.34, 1.56, .64, 1); }
+  .pegatina:hover { transform: translateY(-3px) rotate(-1.5deg); }
+  .pegatina:nth-child(even):hover { transform: translateY(-3px) rotate(1.5deg); }
+  .pegatina.luz { background: var(--bioluz); color: var(--abisal); }
+  .pegatina svg { width: 18px; height: 18px; flex: none; }
+  footer a.pegatina { color: var(--perla); }
+  footer a.pegatina.luz { color: var(--abisal); }
   footer { text-align: center; margin-top: 56px; font-size: 13px; line-height: 1.7; color: var(--espuma); }
   footer a { color: var(--bioluz); }
   .legal { max-width: 640px; margin: 10px auto 0; font-size: 12px; opacity: .85; }
@@ -148,9 +173,23 @@
     <div class="novedades" id="novedades"></div>
   </section>
 
+  <section class="suite" aria-label="SharkTools">
+    <img src="sharktools.png" alt="">
+    <div class="texto">
+      <span class="chip oro">NUEVO</span>
+      <h3>¿Quieres todas las apps Shark? 🦈</h3>
+      <p><b>SharkTools</b> instala SharkPaint, SharkCut y las que vengan desde un solo sitio, las abre y las mantiene
+        al día. Gratis y de código abierto: <a href="https://github.com/KyoSharkCode/SharkTools">código en GitHub</a>.</p>
+    </div>
+    <a class="boton menor" href="https://kyosharkcode.github.io/SharkTools/">
+      <span>Conocer SharkTools</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#0A1030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+  </section>
+
   <h2>¿Qué trae? ✨</h2>
   <div class="rejilla">
-    <div class="funcion"><h3>Trazo con presión</h3><p>Tu tableta gráfica controla el grosor y el flujo de cada pincel, con estabilizador para líneas limpias.</p></div>
+    <div class="funcion"><h3>Trazo con presión</h3><p>Tu tableta gráfica controla el grosor y el flujo de cada pincel, con suavizado del trazo para líneas limpias.</p></div>
     <div class="funcion"><h3>Capas de verdad</h3><p>Opacidad, modos de fusión, bloqueo de transparencia y una miniatura de cada capa.</p></div>
     <div class="funcion"><h3>Pinceles a tu medida</h3><p>Diecinueve pinceles para empezar, con textura de papel y mezcla de color, un editor para crear los tuyos, puntas importadas desde cualquier imagen y pinceles de Photoshop (.abr).</p></div>
     <div class="funcion"><h3>Herramientas de pintura</h3><p>Borrador, difuminar, relleno que respeta tus líneas, selección, transformar y voltear.</p></div>
@@ -187,17 +226,26 @@
   <!-- Se muestra solo si ENLACE_KOFI (en el script de abajo) tiene una dirección. -->
   <section class="apoyo" id="apoyo" hidden>
     <h2>Apoya SharkPaint 💛</h2>
-    <p>SharkPaint es gratis y siempre lo será. Si te ayuda, puedes invitarme a un café.</p>
+    <p>SharkPaint es gratis y siempre lo será. Si te ayuda, puedes invitarme a un café en Ko-fi.</p>
     <a class="boton oro" id="botonKofi" href="#" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" fill="none" stroke="#0A1030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>
-      <span>Apoya SharkPaint</span>
+      <span>Apoya en Ko-fi</span>
     </a>
   </section>
 
   <footer>
-    Hecho con 💙 por <b>@KyoSumiVT</b> · <a href="https://github.com/KyoSharkCode/SharkPaint/issues">¿Algo falla? Cuéntanoslo</a><br>
-    <a href="https://github.com/KyoSharkCode/SharkPaint/blob/main/LICENSE">Licencia</a> ·
-    <a href="https://github.com/KyoSharkCode/SharkPaint/blob/main/MARCA.md">Marca</a>
+    Hecho con 💙 por <b>@KyoSumiVT</b>
+    <div class="pie-botones">
+      <a class="pegatina luz" href="https://github.com/KyoSharkCode/SharkPaint/issues">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>
+        ¿Algo falla? Cuéntanoslo</a>
+      <a class="pegatina" href="https://github.com/KyoSharkCode/SharkPaint/blob/main/LICENSE">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6"/></svg>
+        Licencia</a>
+      <a class="pegatina" href="https://github.com/KyoSharkCode/SharkPaint/blob/main/MARCA.md">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18c4-1 7-6 9-14 1 6 4 11 9 14z"/></svg>
+        Marca</a>
+    </div>
     <p class="legal">© 2026 KyoSumiVT. SharkPaint es software libre bajo la licencia GPL 3.0.
       El nombre «SharkPaint», el logotipo y el icono no están cubiertos por esa licencia:
       una versión modificada debe llevar otro nombre y otro icono.</p>
@@ -221,7 +269,7 @@
   const $ = (id) => document.getElementById(id);
 
   // Página de Ko-fi. Mientras esté vacía, la sección «Apoya SharkPaint» no se muestra.
-  const ENLACE_KOFI = "";
+  const ENLACE_KOFI = "https://ko-fi.com/kyosumi";
   if (ENLACE_KOFI) {
     $("botonKofi").href = ENLACE_KOFI;
     $("apoyo").hidden = false;
