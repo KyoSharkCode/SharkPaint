@@ -3,6 +3,11 @@
 Aplicación nativa de dibujo y pintura digital para Windows, escrita en Rust.
 No usa navegador embebido: se compila a un único `SharkPaint.exe`.
 
+Se descarga desde <https://kyosharkcode.github.io/SharkPaint/>, o junto con las demás
+aplicaciones Shark desde [SharkTools](https://kyosharkcode.github.io/SharkTools/), que
+las instala y las mantiene al día. Si te ayuda, puedes apoyar el proyecto en
+[Ko-fi](https://ko-fi.com/kyosumi).
+
 ## Estado actual
 
 - Lienzo con zoom, desplazamiento, rotación y volteo horizontal.
