@@ -61,6 +61,9 @@ las instala y las mantiene al día. Si te ayuda, puedes apoyar el proyecto en
 - Suavizado del trazo: la línea sigue al lápiz con un poco de retraso para estabilizar
   el pulso, igual a cualquier zoom y con cualquier tableta.
 - Cursor propio de cada herramienta sobre el lienzo.
+- La interfaz se adapta a pantallas bajas (como la de una tableta con pantalla): el selector
+  de color cede sitio a la lista de capas, el panel de color y los ajustes de la capa se
+  pliegan, y lo que aun así no quepa se desplaza.
 - Aspecto compartido con SharkCut: tema «Marea Profunda», con paneles en tarjetas, acento
   turquesa y la tipografía del sistema.
 - Texto con la fuente incluida o las instaladas en el equipo, en capas de texto que
