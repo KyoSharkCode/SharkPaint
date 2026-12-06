@@ -269,6 +269,30 @@ pub fn tab(ui: &mut Ui, text: &str, active: bool) -> Response {
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
+/// The arrow that folds a panel away or brings it back; a click flips `open`.
+pub fn fold_arrow(ui: &mut Ui, open: &mut bool, what: &str) -> Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::click());
+    if response.clicked() {
+        *open = !*open;
+    }
+    if ui.is_rect_visible(rect) {
+        if response.hovered() {
+            ui.painter().rect_filled(rect, 4, PANEL_ELEVADO);
+        }
+        let color = if response.hovered() { TEXTO } else { TEXTO_SECUNDARIO };
+        let (c, r) = (rect.center(), 4.0);
+        // Pointing down while open, to the right while folded.
+        let points = if *open {
+            vec![c + Vec2::new(-r, -r * 0.5), c + Vec2::new(r, -r * 0.5), c + Vec2::new(0.0, r * 0.7)]
+        } else {
+            vec![c + Vec2::new(-r * 0.5, -r), c + Vec2::new(-r * 0.5, r), c + Vec2::new(r * 0.7, 0.0)]
+        };
+        ui.painter().add(egui::Shape::convex_polygon(points, color, Stroke::NONE));
+    }
+    let tip = if *open { format!("Plegar {what}") } else { format!("Mostrar {what}") };
+    response.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
 /// A button with an icon. `active`: the tool in hand or a mode switched on,
 /// shown with the accent on its outline and its icon.
 pub fn icon_button(ui: &mut Ui, name: &str, size: Vec2, active: bool) -> Response {

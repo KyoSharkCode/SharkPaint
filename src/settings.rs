@@ -19,11 +19,22 @@ pub struct Settings {
     /// Minutes between automatic saves of the project to its own file; zero
     /// switches them off.
     pub autosave_minutes: u32,
+    /// The colour panel is folded away, leaving its tabs.
+    pub fold_color: bool,
+    /// The settings of the layer in hand are folded away.
+    pub fold_properties: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { palette: Vec::new(), recent: Vec::new(), tool_keys: Vec::new(), autosave_minutes: DEFAULT_AUTOSAVE_MINUTES }
+        Settings {
+            palette: Vec::new(),
+            recent: Vec::new(),
+            tool_keys: Vec::new(),
+            autosave_minutes: DEFAULT_AUTOSAVE_MINUTES,
+            fold_color: false,
+            fold_properties: false,
+        }
     }
 }
 
@@ -62,10 +73,12 @@ fn colors_from_text(text: &str) -> Vec<[u8; 3]> {
 impl Settings {
     pub fn to_text(&self) -> String {
         let mut text = format!(
-            "paleta={}\nrecientes={}\nautoguardado={}\n",
+            "paleta={}\nrecientes={}\nautoguardado={}\nplegado.color={}\nplegado.propiedades={}\n",
             colors_to_text(&self.palette),
             colors_to_text(&self.recent),
-            self.autosave_minutes
+            self.autosave_minutes,
+            self.fold_color,
+            self.fold_properties
         );
         for (tool, key) in &self.tool_keys {
             text.push_str(&format!("tecla.{tool}={key}\n"));
@@ -86,6 +99,8 @@ impl Settings {
                         settings.autosave_minutes = minutes.min(120);
                     }
                 }
+                "plegado.color" => settings.fold_color = value.trim() == "true",
+                "plegado.propiedades" => settings.fold_properties = value.trim() == "true",
                 key => {
                     if let Some(tool) = key.strip_prefix("tecla.") {
                         settings.tool_keys.push((tool.to_owned(), value.trim().to_owned()));
@@ -121,6 +136,8 @@ mod tests {
             recent: vec![[0, 0, 0]],
             tool_keys: vec![("pincel".into(), "B".into()), ("borrador".into(), "X".into())],
             autosave_minutes: 10,
+            fold_color: true,
+            fold_properties: false,
         };
         assert_eq!(Settings::from_text(&settings.to_text()), settings);
         let messy = "paleta=ff0080,zzzzzz,12\nalgo raro\notra=cosa\ntecla.pincel= Q \n";
@@ -132,5 +149,8 @@ mod tests {
         assert_eq!(Settings::from_text("").autosave_minutes, DEFAULT_AUTOSAVE_MINUTES);
         assert_eq!(Settings::from_text("autoguardado=0\n").autosave_minutes, 0);
         assert_eq!(Settings::from_text("autoguardado=pronto\n").autosave_minutes, DEFAULT_AUTOSAVE_MINUTES);
+        // Panels are shown unless they were left folded.
+        assert!(!Settings::from_text("").fold_color && !Settings::from_text("plegado.color=quizá\n").fold_color);
+        assert!(Settings::from_text("plegado.propiedades=true\n").fold_properties);
     }
 }

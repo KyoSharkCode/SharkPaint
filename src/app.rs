@@ -677,6 +677,15 @@ pub struct SharkPaintApp {
     /// The side panel shows the navigator (a small view of the whole canvas)
     /// in place of the colour picker.
     nav_open: bool,
+    /// The colour panel is folded away, leaving its tabs.
+    fold_color: bool,
+    /// The settings of the layer in hand are folded away.
+    fold_properties: bool,
+    /// Heights of the side panel measured last frame: of the colour card
+    /// without its picker, and of the layers card down to its list.
+    side_heights: (f32, f32),
+    /// Where the layer list started last frame, on screen.
+    list_top: f32,
     /// Which reference is on screen.
     ref_index: usize,
     /// Pan (points) and extra zoom of the reference on screen.
@@ -827,6 +836,10 @@ impl SharkPaintApp {
             picked_groups: Vec::new(),
             mask_editing: false,
             nav_open: false,
+            fold_color: false,
+            fold_properties: false,
+            side_heights: (200.0, 300.0),
+            list_top: 0.0,
             ref_index: 0,
             ref_view: (Vec2::ZERO, 1.0),
             ref_texture: None,
@@ -858,6 +871,8 @@ impl SharkPaintApp {
         app.brush_source = app.brush_index;
         let stored = Settings::load();
         app.autosave_minutes = stored.autosave_minutes;
+        app.fold_color = stored.fold_color;
+        app.fold_properties = stored.fold_properties;
         app.palette = stored.palette.clone();
         app.recent = stored.recent.clone();
         for (tool, key) in &stored.tool_keys {
@@ -890,6 +905,8 @@ impl SharkPaintApp {
     fn current_settings(&self) -> Settings {
         Settings {
             autosave_minutes: self.autosave_minutes,
+            fold_color: self.fold_color,
+            fold_properties: self.fold_properties,
             palette: self.palette.clone(),
             recent: self.recent.clone(),
             tool_keys: Tool::ALL
@@ -1819,6 +1836,77 @@ impl SharkPaintApp {
 
     /// The narrow tool bar: one icon per tool. Clicking the tool that is already
     /// selected shows or hides its settings window.
+    /// The panel on the right: colour (or the navigator) above, layers below.
+    /// It fits the height there is: the colour picker gives way first, and
+    /// on a very low screen the whole panel scrolls, so nothing is out of reach.
+    fn side_panel(&mut self, ui: &mut egui::Ui, commands: &mut Vec<Command>) {
+        /// The least the layer list is given: two rows and a half.
+        const LIST: f32 = ROW_HEIGHT * 2.5;
+        /// The colour picker at its smallest and largest.
+        const PICKER: (f32, f32) = (88.0, 230.0);
+        let gap = theme::MARGEN as f32;
+        let room = ui.available_height();
+        let (color_rest, layers_fixed) = self.side_heights;
+        let picking = !self.fold_color && !self.nav_open;
+        // What is left for the picker once everything else has its place.
+        let spare = room - color_rest - gap - layers_fixed - LIST;
+        let widest = (ui.available_width() - 2.0 * gap - 8.0).max(PICKER.0);
+        let side = spare.clamp(PICKER.0, PICKER.1).min(widest);
+        let cramped = if picking { spare < PICKER.0 } else { spare < 0.0 };
+
+        let mut contents = |ui: &mut egui::Ui| {
+            ui.spacing_mut().item_spacing.y = gap;
+            let color = theme::card().show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 6.0;
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    // A tab brings its panel back if it was folded away.
+                    if theme::tab(ui, "Color", !self.nav_open && !self.fold_color).clicked() {
+                        self.nav_open = false;
+                        self.fold_color = false;
+                    }
+                    let navigator = theme::tab(ui, "Navegador", self.nav_open && !self.fold_color);
+                    if navigator.on_hover_text("Vista del lienzo completo (F7)").clicked() {
+                        self.nav_open = true;
+                        self.fold_color = false;
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let mut open = !self.fold_color;
+                        theme::fold_arrow(ui, &mut open, "este panel");
+                        self.fold_color = !open;
+                    });
+                });
+                match (self.fold_color, self.nav_open) {
+                    (true, _) => {}
+                    (false, true) => self.navigator_panel(ui, commands),
+                    (false, false) => self.color_panel(ui, side),
+                }
+            });
+            let layers = theme::card().show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 6.0;
+                ui.set_width(ui.available_width());
+                if !cramped {
+                    ui.set_min_height(ui.available_height());
+                }
+                self.layers_panel(ui, commands, cramped.then_some(LIST));
+            });
+            // Measured for the next frame: what each card needs besides its
+            // picker and its list.
+            let color_rest = color.response.rect.height() - if picking { side } else { 0.0 };
+            let layers_fixed = self.list_top - layers.response.rect.top() + gap;
+            if (color_rest - self.side_heights.0).abs() > 0.5 || (layers_fixed - self.side_heights.1).abs() > 0.5 {
+                self.side_heights = (color_rest, layers_fixed);
+                ui.ctx().request_repaint();
+            }
+        };
+        if cramped {
+            egui::ScrollArea::vertical().id_salt("panel_lateral").auto_shrink([false, false]).show(ui, contents);
+        } else {
+            contents(ui);
+        }
+    }
+
     fn tool_bar(&mut self, ui: &mut egui::Ui, commands: &mut Vec<Command>) {
         ui.spacing_mut().item_spacing.y = 4.0;
         for (slot, (tool, name, label, _)) in Tool::ALL.into_iter().enumerate() {
@@ -2115,15 +2203,22 @@ impl SharkPaintApp {
             .resizable(false)
             .default_pos(self.viewport.left_top() + Vec2::new(12.0, 12.0))
             .default_width(250.0)
-            .show(ctx, |ui| self.brush_panel(ui));
+            .show(ctx, |ui| {
+                // On a low screen the settings scroll instead of running off it.
+                let limit = (self.viewport.height() - 76.0).max(200.0);
+                let settings = egui::ScrollArea::vertical().id_salt("ajustes_herramienta").max_height(limit).min_scrolled_height(limit);
+                settings.show(ui, |ui| self.brush_panel(ui));
+            });
         self.brush_window_open = open;
     }
 
-    fn color_panel(&mut self, ui: &mut egui::Ui) {
+    /// The colour picker and the saved colours. `side` is how tall (and
+    /// wide) the picker may be: less on a low screen, to leave room for the layers.
+    fn color_panel(&mut self, ui: &mut egui::Ui, side: f32) {
         let mut color = Color32::from_rgb(self.color[0], self.color[1], self.color[2]);
         ui.scope(|ui| {
-            // The picker takes its width from the slider width; make it fill the panel.
-            ui.spacing_mut().slider_width = (ui.available_width() - 8.0).clamp(120.0, 230.0);
+            // The picker takes its size from the slider width.
+            ui.spacing_mut().slider_width = side;
             if egui::color_picker::color_picker_color32(ui, &mut color, egui::color_picker::Alpha::Opaque) {
                 self.color = [color.r(), color.g(), color.b()];
             }
@@ -2316,8 +2411,10 @@ impl SharkPaintApp {
         const ROW: f32 = 50.0;
         const SAMPLE: [usize; 2] = [232, 28];
         let source = self.brush_source;
-        // Tall enough for a handful of brushes; shorter when there are fewer.
-        let height = ROW * (listed.len() as f32).clamp(1.0, 5.5);
+        // Tall enough for a handful of brushes; shorter when there are fewer,
+        // or when the window would run off the bottom of a low screen.
+        let room = (ui.ctx().content_rect().bottom() - 44.0 - ui.cursor().top()) / ROW;
+        let height = ROW * (listed.len() as f32).clamp(1.0, 5.5).min(room.max(1.5));
         ui.spacing_mut().item_spacing.y = 4.0;
         egui::ScrollArea::vertical().id_salt("biblioteca").max_height(height).min_scrolled_height(height).auto_shrink([false, false]).show_rows(
             ui,
@@ -3044,7 +3141,9 @@ impl SharkPaintApp {
         self.thumbnails.retain(|id, _| alive.contains(id));
     }
 
-    fn layers_panel(&mut self, ui: &mut egui::Ui, commands: &mut Vec<Command>) {
+    /// `list_height`: how tall the list of layers is; `None` gives it all
+    /// the height left in the panel.
+    fn layers_panel(&mut self, ui: &mut egui::Ui, commands: &mut Vec<Command>, list_height: Option<f32>) {
         self.sync_thumbnails(ui.ctx());
         theme::title(ui, "Capas");
         let count = self.doc.layers().len();
@@ -3149,9 +3248,22 @@ impl SharkPaintApp {
             ui.weak("Máscara");
         });
 
-        // Properties of the chosen group, or of the active layer.
+        // Properties of the chosen group, or of the active layer; they fold
+        // away to leave the room to the list.
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            let mut open = !self.fold_properties;
+            theme::fold_arrow(ui, &mut open, "los ajustes de la capa");
+            let label = theme::caption(ui, if chosen_group.is_some() { "Ajustes del grupo" } else { "Ajustes de la capa" });
+            if label.interact(Sense::click()).clicked() {
+                open = !open;
+            }
+            self.fold_properties = !open;
+        });
         let percent = |v: f64, _: std::ops::RangeInclusive<usize>| format!("{:.0} %", v * 100.0);
-        if let Some(before) = chosen_group.and_then(|id| self.doc.group(id).cloned()) {
+        if self.fold_properties {
+            // Folded away: the list takes the room.
+        } else if let Some(before) = chosen_group.and_then(|id| self.doc.group(id).cloned()) {
             let mut group = before.clone();
             let mut continuous = false;
             egui::Grid::new("grupo_activo").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
@@ -3185,7 +3297,7 @@ impl SharkPaintApp {
         } else {
             self.active_layer_props(ui, active);
         }
-        self.layer_list(ui, active, text, faint);
+        self.layer_list(ui, active, text, faint, list_height);
     }
 
     /// Name, blend mode, opacity and switches of the active layer.
@@ -3258,9 +3370,10 @@ impl SharkPaintApp {
 
     /// The stack, top layer first: visibility, preview, name. A group shows as
     /// a heading above its layers, which are set in from the edge.
-    fn layer_list(&mut self, ui: &mut egui::Ui, active: usize, text: Color32, faint: Color32) {
+    fn layer_list(&mut self, ui: &mut egui::Ui, active: usize, text: Color32, faint: Color32, height: Option<f32>) {
         let chosen_group = self.active_group;
         ui.add_space(4.0);
+        self.list_top = ui.cursor().top();
         let mut select = None;
         let mut select_mask = None;
         let mut toggle = None;
@@ -3290,7 +3403,13 @@ impl SharkPaintApp {
             };
         let mut started = None;
         let mut drop: Option<ListDrop> = None;
-        egui::ScrollArea::vertical().id_salt("lista_capas").auto_shrink([false, false]).show(ui, |ui| {
+        let list = egui::ScrollArea::vertical().id_salt("lista_capas").auto_shrink([false, false]);
+        // With a set height the list keeps to it, inside a panel that scrolls.
+        let list = match height {
+            Some(height) => list.max_height(height).min_scrolled_height(height),
+            None => list,
+        };
+        list.show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             let layers = self.doc.layers();
             let mut rows: Vec<(Rect, ListRow)> = Vec::new();
@@ -4823,7 +4942,11 @@ impl SharkPaintApp {
             }
             Command::ToggleBrushWindow => self.brush_window_open = !self.brush_window_open,
             Command::ToggleReferences => self.refs_open = !self.refs_open,
-            Command::ToggleNavigator => self.nav_open = !self.nav_open,
+            Command::ToggleNavigator => {
+                // Out of a folded panel, the navigator is what comes into view.
+                self.nav_open = !self.nav_open || self.fold_color;
+                self.fold_color = false;
+            }
             Command::ToggleSymmetry => self.symmetry = !self.symmetry,
             Command::Preferences => self.prefs_open = true,
             Command::FinishTransform(apply) => self.finish_transform(apply),
@@ -4927,33 +5050,7 @@ impl eframe::App for SharkPaintApp {
             .show_separator_line(false)
             .resizable(false)
             .default_size(276.0)
-            .show(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = edge as f32;
-                theme::card().show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 6.0;
-                    ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 4.0;
-                        if theme::tab(ui, "Color", !self.nav_open).clicked() {
-                            self.nav_open = false;
-                        }
-                        if theme::tab(ui, "Navegador", self.nav_open).on_hover_text("Vista del lienzo completo (F7)").clicked() {
-                            self.nav_open = true;
-                        }
-                    });
-                    if self.nav_open {
-                        self.navigator_panel(ui, &mut commands);
-                    } else {
-                        self.color_panel(ui);
-                    }
-                });
-                theme::card().show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 6.0;
-                    ui.set_width(ui.available_width());
-                    ui.set_min_height(ui.available_height());
-                    self.layers_panel(ui, &mut commands);
-                });
-            });
+            .show(ui, |ui| self.side_panel(ui, &mut commands));
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
             .show(ui, |ui| self.canvas(ui));
