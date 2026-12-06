@@ -160,6 +160,12 @@ fn shape_ends(shape: Figure, from: Pos2, to: Pos2, regular: bool) -> (Pos2, Pos2
     }
 }
 
+/// Width of the panel on the right, with its margins.
+const SIDE_WIDTH: f32 = 308.0;
+
+/// Size of a button of the layers tool bar.
+const LAYER_BUTTON: Vec2 = Vec2::new(30.0, 28.0);
+
 /// Size of a button of the tool bar.
 const TOOL_BUTTON: Vec2 = Vec2::new(34.0, 30.0);
 
@@ -1901,7 +1907,8 @@ impl SharkPaintApp {
             }
         };
         if cramped {
-            egui::ScrollArea::vertical().id_salt("panel_lateral").auto_shrink([false, false]).show(ui, contents);
+            let width = ui.available_width();
+            egui::ScrollArea::vertical().id_salt("panel_lateral").max_width(width).auto_shrink([false, false]).show(ui, contents);
         } else {
             contents(ui);
         }
@@ -3163,9 +3170,8 @@ impl SharkPaintApp {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             let tool = |ui: &mut egui::Ui, name: &str, enabled: bool, tip: &str| {
-                let color = if enabled { text } else { faint.gamma_multiply(0.5) };
-                let button = egui::Button::image(icon(name, 18.0, color)).min_size(Vec2::splat(28.0));
-                ui.add_enabled(enabled, button).on_hover_text(tip).on_disabled_hover_text(tip).clicked()
+                let button = ui.add_enabled_ui(enabled, |ui| theme::icon_button(ui, name, LAYER_BUTTON, false)).inner;
+                button.on_hover_text(tip).on_disabled_hover_text(tip).clicked()
             };
             if tool(ui, "mas", true, "Nueva capa (Ctrl+Mayús+N)") {
                 commands.push(Command::LayerAdd);
@@ -3222,8 +3228,7 @@ impl SharkPaintApp {
             ui.spacing_mut().item_spacing.x = 2.0;
             let what = if self.doc.selection().is_some() { "la selección" } else { "la capa" };
             for (name, horizontal, way) in [("voltearH", true, "horizontalmente"), ("voltearV", false, "verticalmente")] {
-                let button = egui::Button::image(icon(name, 18.0, text)).min_size(Vec2::splat(28.0));
-                if ui.add(button).on_hover_text(format!("Voltear {what} {way}")).clicked() {
+                if theme::icon_button(ui, name, LAYER_BUTTON, false).on_hover_text(format!("Voltear {what} {way}")).clicked() {
                     commands.push(Command::FlipContents(horizontal));
                 }
             }
@@ -3237,8 +3242,10 @@ impl SharkPaintApp {
             } else {
                 "Añadir máscara: oculta partes de la capa sin borrarlas"
             };
-            let button = egui::Button::image(icon("mascara", 18.0, text)).selected(self.mask_editing).min_size(Vec2::splat(28.0));
-            if ui.add_enabled(chosen_group.is_none(), button).on_hover_text(tip).clicked() {
+            let button = ui
+                .add_enabled_ui(chosen_group.is_none(), |ui| theme::icon_button(ui, "mascara", LAYER_BUTTON, self.mask_editing))
+                .inner;
+            if button.on_hover_text(tip).clicked() {
                 if has_mask {
                     self.mask_editing = !self.mask_editing;
                 } else {
@@ -5049,7 +5056,10 @@ impl eframe::App for SharkPaintApp {
             .frame(theme::gutter(egui::Margin { left: edge, right: edge, top: 0, bottom: 0 }))
             .show_separator_line(false)
             .resizable(false)
-            .default_size(276.0)
+            // A set width, never one taken from what is inside: a panel as
+            // wide as its contents were last frame grows without end as soon
+            // as anything in it comes out a fraction of a pixel too wide.
+            .exact_size(SIDE_WIDTH)
             .show(ui, |ui| self.side_panel(ui, &mut commands));
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
