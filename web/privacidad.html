@@ -33,7 +33,8 @@
     <h2>Cuándo se conecta a internet</h2>
     <p><b>Nunca.</b> SharkPaint no hace ninguna conexión: no busca versiones, no descarga nada y no
       envía nada. Para actualizarla, descarga la versión nueva desde su página o deja que lo haga
-      SharkTools.</p>
+      SharkTools. Los enlaces de «Acerca de» (el código, los errores y las licencias) se abren en tu
+      navegador, y solo si haces clic en ellos.</p>
 
     <h2>Lo que se guarda en tu equipo</h2>
     <ul>
@@ -41,10 +42,13 @@
         activado el autoguardado, SharkPaint lo guarda solo en ese mismo archivo.</li>
       <li><b>Tus ajustes</b> (paleta de colores, colores recientes, atajos y preferencias), <b>tu
         biblioteca de pinceles</b> y <b>las puntas que importes</b>, en
-        <code>%APPDATA%\SharkPaint</code>.</li>
+        <code>%APPDATA%\KyoSumiVT\SharkPaint</code>.</li>
       <li><b>Una copia de recuperación</b> del dibujo abierto, en esa misma carpeta, para no perderlo si
         la aplicación se cierra de golpe. Se borra al guardar o al cerrar con normalidad.</li>
     </ul>
+    <p>Hasta la versión 0.2.0 esa carpeta era <code>%APPDATA%\SharkPaint</code>. Al abrir una versión
+      más nueva, SharkPaint la lleva entera a su sitio nuevo; si no pudiera moverla, la copia y deja la
+      antigua donde estaba.</p>
     <p>Para la herramienta de texto, SharkPaint lee la lista de fuentes instaladas en tu equipo. No
       sale de él.</p>
     <p>Para borrarlo todo, desinstala SharkPaint y borra esa carpeta. Tus dibujos no se tocan.</p>
@@ -71,7 +75,8 @@
         statistics or telemetry, and it never connects to the internet.</p>
       <p><b>What is kept on your computer:</b> your drawings, wherever you save them; your settings, your
         brush library, the tips you import and a recovery copy of the open drawing, in
-        <code>%APPDATA%\SharkPaint</code>. For the text tool it reads the list of fonts installed on
+        <code>%APPDATA%\KyoSumiVT\SharkPaint</code> (up to version 0.2.0, <code>%APPDATA%\SharkPaint</code>:
+        a newer version moves it to its new place). For the text tool it reads the list of fonts installed on
         your computer, which does not leave it. This page is hosted on GitHub Pages, asks GitHub for the
         latest version and loads its fonts from Google Fonts, with no cookies or analytics of its own.</p>
     </div>

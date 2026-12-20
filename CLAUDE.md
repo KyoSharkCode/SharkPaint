@@ -33,15 +33,22 @@ corrige aquí.
 - La ventana:
   - `main.rs`: abre la ventana. `app.rs`: toda la interfaz. `view.rs`: zoom, giro y
     desplazamiento del lienzo.
-  - `theme.rs`: tema «Marea Profunda» (los valores salen del `Theme.qml` de SharkCut) y
-    los controles propios. `icons.rs`: iconos de trazo de la interfaz.
+  - `theme.rs`: tema «Marea Profunda» (los valores salen del `Theme.qml` de SharkCut):
+    colores, tipografía y medidas. `widgets.rs`: los controles de la familia (copiados
+    de SharkTools) y los propios. `icons.rs`: iconos de trazo; los de la familia llevan
+    el mismo nombre que en el `Trazos.qml` de SharkCut.
   - `brushes.rs`: la biblioteca de pinceles. `settings.rs`: ajustes y carpeta de datos.
   - `dpi_fix.rs`: lo propio de Windows al mover la ventana entre pantallas.
 
 ## Datos
 - Ajustes (`ajustes.txt`, clave=valor), biblioteca de pinceles (`pinceles.txt`), puntas
   importadas (`puntas/`) y copia de recuperación (`recuperacion.spaint`), en
-  `%APPDATA%\SharkPaint`.
+  `%APPDATA%\KyoSumiVT\SharkPaint`. Hasta la 0.2.0 era `%APPDATA%\SharkPaint`:
+  `settings::settle` la lleva entera al abrir, sin perder nada (si no puede moverla, la
+  copia; si tampoco, sigue usando la antigua).
+- El identificador de la aplicación en Windows (AppUserModelID) es
+  `KyoSumiVT.SharkPaint`: lo llevan los accesos directos del instalador y se lo pone el
+  proceso en `main.rs`.
 - Los proyectos son archivos `.spaint`, donde elija quien dibuja. Un cambio de formato no
   debe impedir abrir los proyectos ya guardados.
 
@@ -64,7 +71,8 @@ corrige aquí.
 - Ko-fi solo en la web de descarga; nunca en la aplicación ni en el README.
 - No se nombran programas de terceros en textos públicos: se describe el formato o el
   comportamiento («documentos .psd», «pinceles .abr»).
-- Todo color de la interfaz sale de `theme.rs`.
+- Todo color de la interfaz sale de `theme.rs`. Ningún símbolo escrito como texto hace
+  de icono: los iconos salen de `icons.rs`.
 - Lo que no se puede probar aquí (el lápiz, Windows, el instalador) se dice al entregar.
 
 ## Comandos

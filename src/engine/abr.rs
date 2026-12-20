@@ -1,9 +1,9 @@
-//! Reader for Photoshop brush files (`.abr`).
+//! Reader for `.abr` brush files.
 //!
 //! A brush is either sampled (it stamps a greyscale picture) or computed (a
 //! plain round tip with a hardness). Both are read, with their name, size,
 //! spacing, angle and roundness, and whether pen pressure drives the size or
-//! the flow. The rest of Photoshop's dynamics have no equivalent here.
+//! the flow. The rest of the format's dynamics have no equivalent here.
 //!
 //! Two layouts exist. Versions 1 and 2 are a flat list of brushes. Versions 6
 //! to 10 keep the pictures in a `samp` block and the settings in a `desc`
@@ -95,13 +95,13 @@ impl<'a> Reader<'a> {
 /// Reads every brush in a `.abr` file, in the order the file lists them.
 pub fn read_abr(data: &[u8]) -> Result<Vec<AbrBrush>, String> {
     let mut r = Reader { data, at: 0 };
-    let version = r.u16().map_err(|_| "no es un archivo de pinceles de Photoshop")?;
-    let count = r.u16().map_err(|_| "no es un archivo de pinceles de Photoshop")?;
+    let version = r.u16().map_err(|_| "no es un archivo de pinceles .abr")?;
+    let count = r.u16().map_err(|_| "no es un archivo de pinceles .abr")?;
     let brushes = match version {
         1 | 2 => read_flat(&mut r, version, count)?,
         6..=10 if count == 1 || count == 2 => read_blocks(&mut r, count)?,
         6..=10 => return Err(format!("versión {version}.{count} del formato no reconocida")),
-        _ => return Err("no es un archivo de pinceles de Photoshop".into()),
+        _ => return Err("no es un archivo de pinceles .abr".into()),
     };
     if brushes.is_empty() {
         return Err("el archivo no contiene pinceles".into());

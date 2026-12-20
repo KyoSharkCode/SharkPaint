@@ -1114,7 +1114,7 @@ fn mixing_respects_alpha_lock_and_cancel() {
     assert_eq!(pixel(&doc, 120, 50), [255, 255, 255, 255], "locked transparency stays transparent");
 }
 
-/// A descriptor entry of the kind Photoshop writes for one brush.
+/// A descriptor entry of the kind an .abr file holds for one brush.
 fn abr_preset(name: &str, key: &str, diameter: f64, spacing: f64) -> Vec<u8> {
     let text = |s: &str| -> Vec<u8> {
         let units: Vec<u16> = s.encode_utf16().chain([0]).collect();
@@ -1159,7 +1159,7 @@ fn abr_block(name: &[u8; 4], body: &[u8]) -> Vec<u8> {
 }
 
 #[test]
-fn photoshop_brush_files_are_read() {
+fn abr_brush_files_are_read() {
     // A 4x2 picture, packed row by row: a run of four, then four literal bytes.
     let packed = [0u8, 2, 0, 5, 0xFD, 200, 3, 10, 20, 30, 40];
     // The same size at sixteen bits, unpacked, high byte first.
@@ -1235,7 +1235,7 @@ fn damaged_brush_files_are_rejected_without_panicking() {
     assert!(read_abr(&file).is_err());
 }
 
-/// Builders for the tree of named values Photoshop keeps brush settings in.
+/// Builders for the tree of named values an .abr file keeps brush settings in.
 mod abr_tree {
     pub fn name(name: &str) -> Vec<u8> {
         let mut out = if name.len() == 4 { vec![0, 0, 0, 0] } else { (name.len() as u32).to_be_bytes().to_vec() };
@@ -1288,7 +1288,7 @@ mod abr_tree {
 }
 
 #[test]
-fn photoshop_round_brushes_and_names_come_from_the_settings() {
+fn abr_round_brushes_and_names_come_from_the_settings() {
     use abr_tree::*;
     let round = object("brushPreset", &[
         ("Nm  ", text("Line Art")),
@@ -1616,7 +1616,7 @@ fn a_layer_group_can_blend_as_one() {
 }
 
 #[test]
-fn photoshop_documents_round_trip() {
+fn psd_documents_round_trip() {
     // Three layers with a group, blend modes, clipping and a hidden layer.
     let mut doc = three_layers();
     doc.paper = [240, 230, 210];
@@ -1668,7 +1668,7 @@ fn photoshop_documents_round_trip() {
 
     // Damaged files are refused, never a crash.
     assert!(read_psd(b"8BPS").is_err());
-    assert!(read_psd(b"not a photoshop file").is_err());
+    assert!(read_psd(b"not a psd document").is_err());
     for cut in (0..file.len()).step_by(97) {
         let _ = read_psd(&file[..cut]);
     }
@@ -2109,7 +2109,7 @@ fn a_layer_mask_hides_without_erasing() {
     for cut in file.len() - 60..file.len() {
         let _ = Document::read_from(&mut &file[..cut]);
     }
-    // A Photoshop file carries the layer as it shows.
+    // A .psd file carries the layer as it shows.
     let mut psd = Vec::new();
     doc.write_psd(&mut psd).unwrap();
     let from_psd = read_psd(&psd).unwrap();
@@ -2458,7 +2458,7 @@ fn nested_groups_blend_one_inside_another() {
     assert_eq!(faded[0], 128);
     assert!((62..=66).contains(&faded[1]), "{faded:?}");
 
-    // Saved as a project and as a Photoshop file, the nesting comes back.
+    // Saved as a project and as a .psd file, the nesting comes back.
     let picture = doc.render_rgba8(doc.bounds());
     let mut file = Vec::new();
     doc.write_to(&mut file).unwrap();

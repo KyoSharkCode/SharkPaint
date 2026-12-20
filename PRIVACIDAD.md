@@ -17,16 +17,22 @@ estadísticas de uso ni telemetría. Tus dibujos y lo que guarda se quedan en tu
 
 **Nunca.** SharkPaint no hace ninguna conexión: no busca versiones, no descarga nada y no
 envía nada. Para actualizarla, descarga la versión nueva desde su página o deja que lo
-haga SharkTools.
+haga SharkTools. Los enlaces de «Acerca de» (el código, los errores y las licencias) se
+abren en tu navegador, y solo si haces clic en ellos.
 
 ## Lo que se guarda en tu equipo
 
 - **Tus dibujos**, donde tú elijas al guardarlos. Si el dibujo ya tiene archivo y dejas
   activado el autoguardado, SharkPaint lo guarda solo en ese mismo archivo.
 - **Tus ajustes** (paleta de colores, colores recientes, atajos y preferencias), **tu
-  biblioteca de pinceles** y **las puntas que importes**, en `%APPDATA%\SharkPaint`.
+  biblioteca de pinceles** y **las puntas que importes**, en
+  `%APPDATA%\KyoSumiVT\SharkPaint`.
 - **Una copia de recuperación** del dibujo abierto, en esa misma carpeta, para no perderlo
   si la aplicación se cierra de golpe. Se borra al guardar o al cerrar con normalidad.
+
+Hasta la versión 0.2.0 esa carpeta era `%APPDATA%\SharkPaint`. Al abrir una versión más
+nueva, SharkPaint la lleva entera a su sitio nuevo; si no pudiera moverla, la copia y
+deja la antigua donde estaba.
 
 Para la herramienta de texto, SharkPaint lee la lista de fuentes instaladas en tu equipo.
 No sale de él.
@@ -71,16 +77,21 @@ usage statistics or telemetry. Your drawings and what it keeps stay on your comp
 
 **Never.** SharkPaint makes no connections: it does not look for versions, download
 anything or send anything. To update it, download the new version from its page or let
-SharkTools do it.
+SharkTools do it. The links in "Acerca de" (the code, bug reports and licences) open in
+your browser, and only if you click them.
 
 ### What is kept on your computer
 
 - **Your drawings**, wherever you choose when you save them. If the drawing already has a
   file and you leave autosave on, SharkPaint saves it by itself to that same file.
 - **Your settings** (colour palette, recent colours, shortcuts and preferences), **your
-  brush library** and **the tips you import**, in `%APPDATA%\SharkPaint`.
+  brush library** and **the tips you import**, in `%APPDATA%\KyoSumiVT\SharkPaint`.
 - **A recovery copy** of the open drawing, in that same folder, so it is not lost if the
   application closes unexpectedly. It is deleted when you save or close normally.
+
+Up to version 0.2.0 that folder was `%APPDATA%\SharkPaint`. When a newer version opens,
+SharkPaint takes it whole to its new place; if it cannot be moved, it is copied and the
+old one stays where it was.
 
 For the text tool, SharkPaint reads the list of fonts installed on your computer. It does
 not leave it.

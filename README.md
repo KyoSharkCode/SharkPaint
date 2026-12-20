@@ -134,7 +134,7 @@ me encuentras en directo como KyoSumiVT. ¡Bienvenid@ a la manada! 💙
 
 No recoge datos: no hay cuentas, publicidad ni telemetría, y SharkPaint no se conecta a
 internet. Tus dibujos se guardan donde tú elijas; tus ajustes, tus pinceles y la copia de
-recuperación, en `%APPDATA%\SharkPaint`. Todos los detalles, en la
+recuperación, en `%APPDATA%\KyoSumiVT\SharkPaint`. Todos los detalles, en la
 [política de privacidad](PRIVACIDAD.md).
 
 ¿Has encontrado un error o tienes una idea? Mira cómo contarlo en
@@ -165,10 +165,14 @@ en [CLAUDE.md](CLAUDE.md).
 - `src/brushes.rs`: biblioteca de pinceles, su guardado e importación de puntas.
 - `src/engine/tips.rs`, `src/engine/papers.rs`: puntas y papeles incluidos, generados
   por código.
-- `src/settings.rs`: preferencias guardadas entre sesiones y archivo de recuperación.
-- `src/icons.rs`: iconos de la interfaz (trazos vectoriales, mismo estilo que SharkCut).
-- `src/theme.rs`: tema «Marea Profunda», el de toda la familia: colores, tipografía,
-  medidas y los controles propios (deslizador, pestañas, casillas, botones de icono).
+- `src/settings.rs`: preferencias guardadas entre sesiones, carpeta de datos y archivo
+  de recuperación.
+- `src/icons.rs`: iconos de la interfaz: los de la familia, con los mismos nombres que
+  en SharkCut, y los propios de SharkPaint.
+- `src/theme.rs`: tema «Marea Profunda», el de toda la familia: colores, tipografía y
+  medidas.
+- `src/widgets.rs`: los controles de la familia (botones, pestañas, interruptores,
+  diálogos) y los propios de SharkPaint (deslizador, botones de icono).
 - `src/engine/tools.rs`: relleno, difuminar, mover y transformar capa, insertar imágenes.
 - `src/engine/shapes.rs`, `src/engine/text.rs`: formas básicas y texto.
 - `src/engine/psd.rs`, `src/engine/abr.rs`: documentos `.psd` y pinceles `.abr`.

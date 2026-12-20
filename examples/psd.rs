@@ -1,4 +1,4 @@
-//! Reads a Photoshop document, lists its layers and groups, and writes the
+//! Reads a .psd document, lists its layers and groups, and writes the
 //! flattened picture as a PNG. With a third argument, also writes the document
 //! back out as a `.psd`.
 //! Usage: cargo run --example psd -- entrada.psd salida.png [copia.psd]
