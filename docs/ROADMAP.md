@@ -22,7 +22,7 @@ en `web/roadmap.html`: al cambiar este archivo, actualizar también esa página.
 ### 0.2.2 · Se actualiza sola
 | Qué trae | Tamaño |
 |----------|--------|
-| Al abrir, SharkPaint busca si hay una versión nueva, la descarga, la comprueba y la instala. Se puede desactivar. | Medio |
+| Al abrir, SharkPaint busca si hay una versión nueva y te avisa; con un clic la descarga, la comprueba y la instala. Se puede desactivar. | Medio |
 
 ### 0.2.3 · Capas, lo que falta
 | Qué trae | Tamaño |

@@ -1,6 +1,6 @@
 [package]
 name = "sharkpaint"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2021"
 description = "Aplicación nativa de dibujo y pintura digital"
 license = "GPL-3.0-only"
@@ -25,7 +25,11 @@ flate2 = "1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "gif"] }
 png = "0.18"
 rfd = "0.18"
+serde_json = "1"
+sha2 = "0.11"
 ttf-parser = "0.25"
+# Only to look for new versions and download them (src/net.rs): the TLS of the system.
+ureq = { version = "3", default-features = false, features = ["native-tls-no-default", "gzip"] }
 
 [target.'cfg(windows)'.dependencies]
 raw-window-handle = "0.6"

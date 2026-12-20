@@ -11,8 +11,10 @@ corrige aquí.
 ## Stack
 - Rust (edición 2021), interfaz con egui/eframe (wgpu). Un único `SharkPaint.exe`, sin
   navegador embebido.
-- No se conecta a internet. Sin cuentas ni telemetría.
-- Pruebas: `cargo test`. El motor se prueba sin ventana (`tests/engine.rs`).
+- Solo se conecta a internet para buscar versiones nuevas de SharkPaint (ver
+  «Actualización»). Sin cuentas ni telemetría.
+- Pruebas: `cargo test`. El motor se prueba sin ventana (`tests/engine.rs`) y la
+  actualización contra un servidor local (`tests/update.rs`).
 
 ## Arquitectura (src/)
 - `engine/`: el motor de pintura, sin nada de interfaz (se usa como biblioteca en las
@@ -40,11 +42,14 @@ corrige aquí.
   - `brushes.rs`: la biblioteca de pinceles. `settings.rs`: ajustes y carpeta de datos.
   - `i18n.rs` (en la biblioteca, porque el motor también pone nombres): los idiomas,
     copiado de SharkTools. Ver «Idiomas».
+  - `update.rs`, `net.rs`, `version.rs` (en la biblioteca, para probarlos sin ventana):
+    la actualización, como en SharkDown. Ver «Actualización».
   - `dpi_fix.rs`: lo propio de Windows al mover la ventana entre pantallas.
 
 ## Datos
 - Ajustes (`ajustes.txt`, clave=valor), biblioteca de pinceles (`pinceles.txt`), puntas
-  importadas (`puntas/`) y copia de recuperación (`recuperacion.spaint`), en
+  importadas (`puntas/`), copia de recuperación (`recuperacion.spaint`) y el instalador
+  de una actualización en curso (`actualizacion/`, se borra al abrir), en
   `%APPDATA%\KyoSumiVT\SharkPaint`. Hasta la 0.2.0 era `%APPDATA%\SharkPaint`:
   `settings::settle` la lleva entera al abrir, sin perder nada (si no puede moverla, la
   copia; si tampoco, sigue usando la antigua).
@@ -53,6 +58,24 @@ corrige aquí.
   proceso en `main.rs`.
 - Los proyectos son archivos `.spaint`, donde elija quien dibuja. Un cambio de formato no
   debe impedir abrir los proyectos ya guardados.
+
+## Actualización
+- Al abrirse (si `actualizaciones=true` en los ajustes, que es lo normal) y desde Ayuda →
+  «Buscar actualizaciones», pregunta por `releases/latest` a la API de GitHub. Si la
+  consulta de arranque falla, no dice nada.
+- Una versión nueva se anuncia al final de la barra de menús; no se descarga nada sin
+  clic. «Actualizar» baja `SharkPaint-X.Y.Z-Setup.exe` a `actualizacion/` en la carpeta
+  de datos, solo desde `github.com/KyoSharkCode/SharkPaint/releases/download/`, y exige
+  el tamaño y la huella SHA-256 que da GitHub (`digest`); sin huella no se instala.
+- Antes de cerrar para instalar pasa por la misma pregunta de cambios sin guardar que
+  al salir (`Discarding::Update`). El instalador se lanza con
+  `/SP- /SILENT /NOCANCEL /NORESTART` y vuelve a abrir SharkPaint (`[Run]` sin
+  `skipifsilent`).
+- Solo se actualiza sola la copia instalada (la que tiene `unins000.exe` al lado); la
+  portable avisa y lleva a la web.
+- `SHARKPAINT_SERVIDOR` apunta a otro servidor que responda como GitHub (pruebas).
+- Todo cambio en cuándo o a dónde se conecta va también a `PRIVACIDAD.md` y a
+  `web/privacidad.html`.
 
 ## Idiomas
 - Español (el principal) e inglés. Los demás idiomas de la familia no se añaden hasta que

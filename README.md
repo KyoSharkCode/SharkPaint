@@ -108,8 +108,11 @@ permisos de administrador. Si Windows avisa («Windows protegió tu PC»), pulsa
 **Más información → Ejecutar de todas formas**: aún no tiene firma digital.
 
 SharkPaint aparece en la carpeta **SharkApps** del menú Inicio, junto a las demás apps Shark.
+Se actualiza sola: al abrirse mira si hay una versión nueva y, si la quieres, la descarga,
+la comprueba y la instala (Ayuda → «Buscar actualizaciones»; se desactiva en Editar →
+Preferencias).
 También hay una versión portable (`SharkPaint-X.Y.Z-Windows.zip`) que no necesita
-instalación.
+instalación; esa avisa de las versiones nuevas y te lleva a la página de descarga.
 
 Para dibujar con presión, activa **Windows Ink** en el panel del controlador de tu tableta.
 La barra de estado muestra la presión en cuanto SharkPaint detecta el lápiz. Con ratón
@@ -134,8 +137,8 @@ me encuentras en directo como KyoSumiVT. ¡Bienvenid@ a la manada! 💙
 
 ## Privacidad
 
-No recoge datos: no hay cuentas, publicidad ni telemetría, y SharkPaint no se conecta a
-internet. Tus dibujos se guardan donde tú elijas; tus ajustes, tus pinceles y la copia de
+No recoge datos: no hay cuentas, publicidad ni telemetría, y SharkPaint solo se conecta a
+internet para buscar versiones nuevas. Tus dibujos se guardan donde tú elijas; tus ajustes, tus pinceles y la copia de
 recuperación, en `%APPDATA%\KyoSumiVT\SharkPaint`. Todos los detalles, en la
 [política de privacidad](PRIVACIDAD.md).
 
@@ -175,6 +178,9 @@ en [CLAUDE.md](CLAUDE.md).
   medidas.
 - `src/widgets.rs`: los controles de la familia (botones, pestañas, interruptores,
   diálogos) y los propios de SharkPaint (deslizador, botones de icono).
+- `src/update.rs`, `src/net.rs`, `src/version.rs`: buscar la última versión en GitHub
+  Releases y descargar su instalador comprobando su huella SHA-256. Es lo único que se
+  conecta a internet; `tests/update.rs` lo prueba contra un servidor local.
 - `src/i18n.rs`: los idiomas (español e inglés). Cada texto se escribe en los dos con
   `tr("…", "…")`, o con `trfmt!` cuando lleva valores dentro.
 - `src/engine/tools.rs`: relleno, difuminar, mover y transformar capa, insertar imágenes.

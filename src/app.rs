@@ -7,6 +7,7 @@ use eframe::egui::{
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 
 use sharkpaint::engine::{
     brush_preview, write_png, BlendMode, BrushPreset, BrushSettings, BrushTip, Document, IRect,
@@ -18,7 +19,9 @@ use sharkpaint::engine::{
 use crate::brushes::{own_category, Brush, BrushLibrary};
 use crate::icons::icon;
 use sharkpaint::i18n::tr;
+use sharkpaint::net::Http;
 use sharkpaint::trfmt;
+use sharkpaint::update::{self, Release, Server};
 use crate::theme;
 use crate::widgets::{self, ButtonKind, Deslizador};
 use crate::settings::{self, LanguageChoice, Settings};
@@ -186,6 +189,8 @@ const TOOL_BUTTON: Vec2 = Vec2::new(34.0, 30.0);
 
 /// Where the code lives, for the links of «Acerca de».
 const REPOSITORY: &str = "https://github.com/KyoSharkCode/SharkPaint";
+/// The download page.
+const WEB: &str = "https://kyosharkcode.github.io/SharkPaint/";
 
 /// Size of an icon button set among text buttons, inside a window.
 const SMALL_BUTTON: Vec2 = Vec2::new(28.0, 26.0);
@@ -539,6 +544,32 @@ enum Discarding {
     New,
     Open,
     Quit,
+    /// Close to let the installer of a new version take over.
+    Update,
+}
+
+/// What is known about new versions of SharkPaint.
+#[derive(Clone, Debug, Default, PartialEq)]
+enum Lookup {
+    /// Nobody has asked.
+    #[default]
+    Idle,
+    Looking,
+    UpToDate,
+    Found(Release),
+    Failed(String),
+}
+
+/// The download of a new version, once the user asks for it.
+#[derive(Clone, Debug, Default, PartialEq)]
+enum SelfUpdate {
+    #[default]
+    Idle,
+    /// Bytes received and total.
+    Downloading(u64, u64),
+    /// The installer, downloaded and checked: it runs when the user says so.
+    Ready(PathBuf),
+    Failed(String),
 }
 
 struct NewCanvasDialog {
@@ -741,6 +772,18 @@ pub struct SharkPaintApp {
     saved_settings: Settings,
     prefs_open: bool,
     about_open: bool,
+    /// Ask for the latest version every time SharkPaint opens (a preference).
+    check_updates: bool,
+    /// What the last look for a new version found.
+    news: Arc<Mutex<Lookup>>,
+    self_update: Arc<Mutex<SelfUpdate>>,
+    /// This copy was installed with the installer, so it can update itself; a
+    /// portable copy sends the user to the web instead.
+    installed: bool,
+    update_open: bool,
+    /// The update window stayed open through the download: install as soon as
+    /// it is ready, without another click.
+    update_waiting: bool,
     /// Strokes are mirrored across the canvas's vertical centre line.
     symmetry: bool,
     /// Which lines mirror the strokes: upright (left to right) and level (top
@@ -889,6 +932,12 @@ impl SharkPaintApp {
             saved_settings: Settings::default(),
             prefs_open: false,
             about_open: false,
+            check_updates: true,
+            news: Arc::default(),
+            self_update: Arc::default(),
+            installed: false,
+            update_open: false,
+            update_waiting: false,
             symmetry: false,
             symmetry_vertical: true,
             symmetry_horizontal: false,
@@ -913,6 +962,15 @@ impl SharkPaintApp {
         app.autosave_minutes = stored.autosave_minutes;
         app.fold_color = stored.fold_color;
         app.fold_properties = stored.fold_properties;
+        app.check_updates = stored.check_updates;
+        // The installer of the last update is not needed any more.
+        if let Some(folder) = settings::update_folder() {
+            let _ = std::fs::remove_dir_all(folder);
+        }
+        app.installed = std::env::current_exe().is_ok_and(|exe| update::installed_copy(&exe));
+        if app.check_updates {
+            app.look_for_updates(&cc.egui_ctx, false);
+        }
         app.palette = stored.palette.clone();
         app.recent = stored.recent.clone();
         for (tool, key) in &stored.tool_keys {
@@ -948,6 +1006,7 @@ impl SharkPaintApp {
             autosave_minutes: self.autosave_minutes,
             fold_color: self.fold_color,
             fold_properties: self.fold_properties,
+            check_updates: self.check_updates,
             palette: self.palette.clone(),
             recent: self.recent.clone(),
             tool_keys: Tool::ALL
@@ -1108,7 +1167,7 @@ impl SharkPaintApp {
         }
     }
 
-    /// Preferences: the language, automatic saving and the shortcut key of each tool.
+    /// Preferences: the language, automatic saving, updates and the shortcut key of each tool.
     fn preferences_window(&mut self, ctx: &egui::Context) {
         let mut close = false;
         let (_, dismissed) = widgets::dialog(ctx, tr("Preferencias", "Preferences"), |ui| {
@@ -1151,6 +1210,13 @@ impl SharkPaintApp {
                 });
                 ui.label(tr("Se guarda en el propio archivo del proyecto, si ya lo tiene y hay cambios.", "It is saved to the project's own file, if it has one and there are changes."));
                 ui.label(tr("Un dibujo que aún no has guardado sigue protegido por la copia de recuperación.", "A drawing you have not saved yet is still protected by the recovery copy."));
+                ui.add_space(8.0);
+                widgets::title(ui, tr("Actualizaciones", "Updates"));
+                widgets::switch_row(ui, &mut self.check_updates, tr("Buscar versiones nuevas al abrir SharkPaint", "Look for new versions when SharkPaint opens"));
+                ui.label(tr(
+                    "Pregunta a GitHub cuál es la última versión y te avisa. No descarga nada sin tu clic.",
+                    "It asks GitHub which the latest version is and tells you. It downloads nothing without your click.",
+                ));
                 ui.add_space(8.0);
                 widgets::title(ui, tr("Atajos de las herramientas", "Tool shortcuts"));
                 ui.label(tr("Si eliges una tecla que ya usa otra herramienta, se intercambian.", "If you choose a key another tool already uses, they swap."));
@@ -1208,11 +1274,11 @@ impl SharkPaintApp {
             ui.add(
                 egui::Label::new(tr(
                     "Software libre bajo la licencia GPL 3.0. El nombre, el logotipo y el icono son una marca de \
-                     KyoSumiVT y no entran en la GPL. No recoge datos ni se conecta a internet: tus dibujos se quedan \
-                     en tu equipo.",
+                     KyoSumiVT y no entran en la GPL. No recoge datos: tus dibujos se quedan en tu equipo. Solo se \
+                     conecta a internet para buscar versiones nuevas de SharkPaint.",
                     "Free software under the GPL 3.0 licence. The name, the logo and the icon are a trademark of \
-                     KyoSumiVT and are not covered by the GPL. It collects no data and never connects to the \
-                     internet: your drawings stay on your computer.",
+                     KyoSumiVT and are not covered by the GPL. It collects no data: your drawings stay on your \
+                     computer. It only connects to the internet to look for new versions of SharkPaint.",
                 ))
                 .wrap(),
             );
@@ -1234,7 +1300,7 @@ impl SharkPaintApp {
                 ))
                 .wrap(),
             );
-            // The links open in the browser: the app itself never connects.
+            // The links open in the browser.
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 16.0;
                 for (text, url) in [
@@ -1376,6 +1442,270 @@ impl SharkPaintApp {
                 self.drop_recovery();
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
+            Discarding::Update => self.install_update(ctx),
+        }
+    }
+
+    /// Asks GitHub for the latest version, in the background. When nobody asked
+    /// (`manual` is false: the look at opening), a failure is kept quiet.
+    fn look_for_updates(&mut self, ctx: &egui::Context, manual: bool) {
+        if let Ok(mut news) = self.news.lock() {
+            if matches!(*news, Lookup::Looking | Lookup::Found(_)) {
+                return;
+            }
+            *news = Lookup::Looking;
+        }
+        let (shared, wake) = (self.news.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let found = match update::new_version(&Http::new(), &Server::from_env()) {
+                Ok(Some(release)) => Lookup::Found(release),
+                Ok(None) => Lookup::UpToDate,
+                Err(_) if !manual => Lookup::Idle,
+                Err(error) => Lookup::Failed(error),
+            };
+            if let Ok(mut news) = shared.lock() {
+                *news = found;
+            }
+            wake.request_repaint();
+        });
+    }
+
+    /// Downloads and checks the installer of `release` in the background.
+    fn start_self_update(&mut self, ctx: &egui::Context, release: Release) {
+        let report = |state: SelfUpdate| {
+            if let Ok(mut shared) = self.self_update.lock() {
+                *shared = state;
+            }
+        };
+        let Some(folder) = settings::update_folder() else {
+            report(SelfUpdate::Failed(tr("No hay carpeta donde guardar la actualización.", "There is no folder to save the update in.").into()));
+            return;
+        };
+        report(SelfUpdate::Downloading(0, 0));
+        self.update_waiting = true;
+        let (shared, wake) = (self.self_update.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let report = |state: SelfUpdate| {
+                if let Ok(mut shared) = shared.lock() {
+                    *shared = state;
+                }
+                wake.request_repaint();
+            };
+            let mut last = 0;
+            let result = update::download_installer(&Http::new(), &Server::from_env(), &release, &folder, |received, total| {
+                // About a hundred steps, so the bar moves without repainting for every piece.
+                if received == total || received - last >= (total / 100).max(1) {
+                    last = received;
+                    report(SelfUpdate::Downloading(received, total));
+                }
+            });
+            report(match result {
+                Ok(file) => SelfUpdate::Ready(file),
+                Err(error) => SelfUpdate::Failed(error),
+            });
+        });
+    }
+
+    /// The installer takes over: SharkPaint closes and the installer opens it
+    /// again when it finishes. Only called once the drawing is saved or let go.
+    fn install_update(&mut self, ctx: &egui::Context) {
+        let Ok(mut state) = self.self_update.lock() else { return };
+        let SelfUpdate::Ready(installer) = &*state else { return };
+        match update::start_installer(installer) {
+            Ok(()) => {
+                drop(state);
+                self.allow_close = true;
+                self.drop_recovery();
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            Err(error) => {
+                *state = SelfUpdate::Failed(error);
+                drop(state);
+                self.update_open = true;
+            }
+        }
+    }
+
+    /// A word at the end of the menu bar when a new version is out, or on its way.
+    fn update_notice(&mut self, ui: &mut egui::Ui) {
+        let Some(Lookup::Found(release)) = self.news.lock().ok().map(|news| news.clone()) else { return };
+        let state = self.self_update.lock().map(|state| state.clone()).unwrap_or_default();
+        let text = match state {
+            SelfUpdate::Downloading(received, total) => {
+                let percent = (received * 100).checked_div(total).unwrap_or(0);
+                trfmt!("Descargando la versión {}… {percent} %", "Downloading version {}… {percent} %", release.version)
+            }
+            SelfUpdate::Ready(_) => trfmt!("La versión {} está lista para instalar", "Version {} is ready to install", release.version),
+            _ => trfmt!("Versión {} disponible", "Version {} available", release.version),
+        };
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if widgets::text_button(ui, &text, theme::ACENTO).clicked() {
+                self.update_open = true;
+            }
+        });
+    }
+
+    /// The update window: what there is, and the way to get it.
+    fn update_window(&mut self, ctx: &egui::Context) {
+        let news = self.news.lock().map(|news| news.clone()).unwrap_or_default();
+        let state = self.self_update.lock().map(|state| state.clone()).unwrap_or_default();
+        // It stayed open through the download: go on without another click. If
+        // the drawing has changes, the usual question comes first.
+        if self.update_waiting && matches!(state, SelfUpdate::Ready(_)) && self.confirm.is_none() {
+            self.update_waiting = false;
+            self.update_open = false;
+            self.discarding(Discarding::Update, ctx);
+            return;
+        }
+        let current = env!("CARGO_PKG_VERSION");
+        let (mut close, mut look, mut download, mut install) = (false, false, None, false);
+        let (_, dismissed) = widgets::dialog(ctx, tr("Actualizaciones", "Updates"), |ui| {
+            ui.set_width(440.0);
+            let note = |ui: &mut egui::Ui, text: &str, color: Color32| {
+                ui.add(egui::Label::new(egui::RichText::new(text).color(color)).wrap());
+            };
+            match &news {
+                Lookup::Idle => {
+                    note(ui, &trfmt!("Tienes la versión {current}.", "You have version {current}."), theme::TEXTO);
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        look = widgets::button(ui, tr("Buscar ahora", "Look now"), ButtonKind::Primary, true).clicked();
+                        close = widgets::button(ui, tr("Cerrar", "Close"), ButtonKind::Plain, true).clicked();
+                    });
+                }
+                Lookup::Looking => {
+                    note(ui, tr("Buscando…", "Looking…"), theme::TEXTO);
+                    ui.add_space(4.0);
+                    widgets::progress(ui, 260.0, None, theme::ACENTO);
+                    ui.add_space(6.0);
+                    close = widgets::button(ui, tr("Cerrar", "Close"), ButtonKind::Plain, true).clicked();
+                }
+                Lookup::UpToDate => {
+                    note(ui, &trfmt!("SharkPaint está al día: tienes la versión {current}.", "SharkPaint is up to date: you have version {current}."), theme::TEXTO);
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        close = widgets::button(ui, tr("Cerrar", "Close"), ButtonKind::Primary, true).clicked();
+                        look = widgets::button(ui, tr("Buscar de nuevo", "Look again"), ButtonKind::Plain, true).clicked();
+                    });
+                }
+                Lookup::Failed(error) => {
+                    note(ui, error, theme::ERROR);
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        look = widgets::button(ui, tr("Reintentar", "Try again"), ButtonKind::Primary, true).clicked();
+                        close = widgets::button(ui, tr("Cerrar", "Close"), ButtonKind::Plain, true).clicked();
+                    });
+                }
+                Lookup::Found(release) => {
+                    widgets::title(ui, &trfmt!("SharkPaint {} ya está disponible", "SharkPaint {} is out", release.version));
+                    note(ui, &trfmt!("Tienes la versión {current}.", "You have version {current}."), theme::TEXTO_SECUNDARIO);
+                    ui.add_space(4.0);
+                    let web = |ui: &mut egui::Ui, kind: ButtonKind| {
+                        if widgets::button(ui, tr("Ir a la descarga", "Go to the download"), kind, true).clicked() {
+                            ui.ctx().open_url(egui::OpenUrl::new_tab(WEB));
+                        }
+                    };
+                    let whats_new = |ui: &mut egui::Ui| {
+                        if widgets::button(ui, tr("Novedades", "What's new"), ButtonKind::Plain, true).clicked() {
+                            ui.ctx().open_url(egui::OpenUrl::new_tab(format!("{REPOSITORY}/releases/latest")));
+                        }
+                    };
+                    match &state {
+                        _ if !self.installed => {
+                            note(
+                                ui,
+                                tr(
+                                    "Esta copia de SharkPaint es portable: descarga la versión nueva desde su página. Tus ajustes y tus pinceles se mantienen.",
+                                    "This copy of SharkPaint is portable: get the new version from its page. Your settings and your brushes stay.",
+                                ),
+                                theme::TEXTO,
+                            );
+                            ui.add_space(6.0);
+                            ui.horizontal(|ui| {
+                                web(ui, ButtonKind::Primary);
+                                whats_new(ui);
+                                close = widgets::button(ui, tr("Ahora no", "Not now"), ButtonKind::Plain, true).clicked();
+                            });
+                        }
+                        SelfUpdate::Idle => {
+                            note(
+                                ui,
+                                tr(
+                                    "Se descarga, se instala y SharkPaint vuelve a abrirse. Tus ajustes y tus pinceles se quedan, y antes de cerrar te pregunta si quieres guardar el dibujo.",
+                                    "It downloads, installs and SharkPaint opens again. Your settings and your brushes stay, and before closing it asks whether to save the drawing.",
+                                ),
+                                theme::TEXTO,
+                            );
+                            ui.add_space(6.0);
+                            ui.horizontal(|ui| {
+                                if widgets::button(ui, tr("Actualizar", "Update"), ButtonKind::Primary, true).clicked() {
+                                    download = Some(release.clone());
+                                }
+                                whats_new(ui);
+                                close = widgets::button(ui, tr("Ahora no", "Not now"), ButtonKind::Plain, true).clicked();
+                            });
+                        }
+                        SelfUpdate::Downloading(received, total) => {
+                            let percent = (received * 100).checked_div(*total).unwrap_or(0);
+                            note(ui, &trfmt!("Descargando la actualización… {percent} %", "Downloading the update… {percent} %"), theme::TEXTO);
+                            ui.add_space(4.0);
+                            widgets::progress(ui, 260.0, (*total > 0).then(|| *received as f32 / *total as f32), theme::ACENTO);
+                            ui.add_space(4.0);
+                            note(
+                                ui,
+                                tr(
+                                    "Si quieres seguir dibujando mientras tanto, cierra esta ventana: el aviso de arriba te dirá cuándo está lista.",
+                                    "To go on drawing meanwhile, close this window: the notice at the top will tell you when it is ready.",
+                                ),
+                                theme::TEXTO_SECUNDARIO,
+                            );
+                            ui.add_space(6.0);
+                            close = widgets::button(ui, tr("Seguir dibujando", "Go on drawing"), ButtonKind::Plain, true).clicked();
+                        }
+                        SelfUpdate::Ready(_) => {
+                            note(
+                                ui,
+                                tr(
+                                    "La actualización está lista. SharkPaint se cierra para instalarla y vuelve a abrirse; antes te pregunta si quieres guardar el dibujo.",
+                                    "The update is ready. SharkPaint closes to install it and opens again; first it asks whether to save the drawing.",
+                                ),
+                                theme::TEXTO,
+                            );
+                            ui.add_space(6.0);
+                            ui.horizontal(|ui| {
+                                install = widgets::button(ui, tr("Instalar y reiniciar", "Install and restart"), ButtonKind::Primary, true).clicked();
+                                close = widgets::button(ui, tr("Más tarde", "Later"), ButtonKind::Plain, true).clicked();
+                            });
+                        }
+                        SelfUpdate::Failed(error) => {
+                            note(ui, error, theme::ERROR);
+                            ui.add_space(6.0);
+                            ui.horizontal(|ui| {
+                                if widgets::button(ui, tr("Reintentar", "Try again"), ButtonKind::Primary, true).clicked() {
+                                    download = Some(release.clone());
+                                }
+                                web(ui, ButtonKind::Plain);
+                                close = widgets::button(ui, tr("Cerrar", "Close"), ButtonKind::Plain, true).clicked();
+                            });
+                        }
+                    }
+                }
+            }
+        });
+        if look {
+            self.look_for_updates(ctx, true);
+        }
+        if let Some(release) = download {
+            self.start_self_update(ctx, release);
+        }
+        if close || dismissed {
+            self.update_open = false;
+            // Closed on purpose: the download goes on, but nothing installs by itself.
+            self.update_waiting = false;
+        }
+        if install {
+            self.update_open = false;
+            self.discarding(Discarding::Update, ctx);
         }
     }
 
@@ -1989,6 +2319,11 @@ impl SharkPaintApp {
                     ui.close();
                     self.about_open = true;
                 }
+                if ui.button(tr("Buscar actualizaciones…", "Look for updates…")).clicked() {
+                    ui.close();
+                    self.update_open = true;
+                    self.look_for_updates(ui.ctx(), true);
+                }
                 ui.separator();
                 ui.label(tr("Atajos del lienzo", "Canvas shortcuts"));
                 ui.separator();
@@ -2016,6 +2351,7 @@ impl SharkPaintApp {
                     }
                 });
             });
+            self.update_notice(ui);
         });
     }
 
@@ -5212,6 +5548,9 @@ impl eframe::App for SharkPaintApp {
         }
         if self.about_open {
             self.about_window(&ctx);
+        }
+        if self.update_open {
+            self.update_window(&ctx);
         }
         self.recovery_window(&ctx);
         self.autosave(&ctx);

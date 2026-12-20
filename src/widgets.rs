@@ -177,7 +177,10 @@ pub fn dialog<R>(ctx: &egui::Context, title: &str, content: impl FnOnce(&mut Ui)
         ui.spacing_mut().item_spacing.y = 8.0;
         ui.label(egui::RichText::new(title).font(theme::bold(16.0)).color(theme::TEXTO));
         ui.add_space(4.0);
-        content(ui)
+        // On a short screen (a pen display at 150 %) a long dialog scrolls instead
+        // of leaving its buttons out of reach.
+        let room = (ui.ctx().content_rect().height() - 120.0).max(160.0);
+        egui::ScrollArea::vertical().max_height(room).min_scrolled_height(room).auto_shrink([true, true]).show(ui, content).inner
     });
     let dismissed = modal.should_close();
     (modal.inner, dismissed)
@@ -198,6 +201,30 @@ pub fn gutter(margin: Margin) -> egui::Frame {
 }
 
 /// The title of a panel or of a part of a dialog.
+/// A progress bar; without a `fraction` it draws a band moving from side to side.
+pub fn progress(ui: &mut Ui, width: f32, fraction: Option<f32>, color: Color32) {
+    let (rect, _) = ui.allocate_exact_size(vec2(width, 6.0), Sense::hover());
+    if !ui.is_rect_visible(rect) {
+        return;
+    }
+    ui.painter().rect(rect, 3.0, theme::FONDO, Stroke::new(1.0, theme::BORDE), StrokeKind::Outside);
+    let bar = match fraction {
+        Some(fraction) => {
+            let width = (rect.width() * fraction.clamp(0.0, 1.0)).max(rect.height());
+            Rect::from_min_size(rect.min, vec2(width, rect.height()))
+        }
+        None => {
+            let time = ui.input(|input| input.time) as f32;
+            let band = rect.width() * 0.3;
+            let phase = (time * 0.9).rem_euclid(2.0);
+            let offset = (rect.width() - band) * if phase < 1.0 { phase } else { 2.0 - phase };
+            ui.ctx().request_repaint();
+            Rect::from_min_size(rect.min + vec2(offset, 0.0), vec2(band, rect.height()))
+        }
+    };
+    ui.painter().rect_filled(bar, 3.0, color);
+}
+
 pub fn title(ui: &mut Ui, text: &str) -> Response {
     ui.label(egui::RichText::new(text).font(theme::bold(theme::TAM_TEXTO)).color(theme::TEXTO))
 }

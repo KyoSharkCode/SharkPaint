@@ -12,8 +12,8 @@ icono. Ver `MARCA.md` en el repositorio.
 
 Las bibliotecas de Rust con las que está hecho SharkPaint (egui y eframe para la ventana,
 image y png para leer y escribir imágenes, flate2 para comprimir los proyectos, ab_glyph y
-ttf-parser para el texto, rfd para los diálogos de abrir y guardar y arboard para el
-portapapeles, entre otras) tienen licencias MIT, Apache 2.0 y otras compatibles con la
+ttf-parser para el texto, rfd para los diálogos de abrir y guardar, arboard para el
+portapapeles y ureq para buscar versiones nuevas, entre otras) tienen licencias MIT, Apache 2.0 y otras compatibles con la
 GPL 3.0. La lista completa, con el texto de cada licencia, se genera al compilar cada
 versión: `crates-rust.html`.
 
