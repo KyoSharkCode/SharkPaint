@@ -5,8 +5,7 @@ No usa navegador embebido: se compila a un único `SharkPaint.exe`.
 
 Se descarga desde <https://kyosharkcode.github.io/SharkPaint/>, o junto con las demás
 aplicaciones Shark desde [SharkTools](https://kyosharkcode.github.io/SharkTools/), que
-las instala y las mantiene al día. Si te ayuda, puedes apoyar el proyecto en
-[Ko-fi](https://ko-fi.com/kyosumi).
+las instala y las mantiene al día.
 
 ## Estado actual
 
@@ -33,7 +32,8 @@ las instala y las mantiene al día. Si te ayuda, puedes apoyar el proyecto en
 - Capas y grupos se reordenan arrastrándolos en la lista.
 - Selección de varias capas: `Ctrl` + clic añade o quita una capa o un grupo, `Mayús` +
   clic toma todo un tramo. Lo seleccionado se arrastra junto y, con clic derecho, se
-  agrupa en una carpeta conservando su orden, o se elimina.
+  agrupa en una carpeta conservando su orden, se duplica, se combina en una sola capa o
+  se elimina. Un grupo también se duplica o se combina entero.
 - Capas de referencia: el relleno y la varita mágica pueden guiarse solo por las capas
   marcadas como referencia (el lineart), por la capa actual o por todas.
 - Máscaras de capa: ocultan partes de una capa sin borrarlas; el borrador oculta y

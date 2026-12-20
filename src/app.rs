@@ -184,12 +184,14 @@ enum RowMenu {
     Group,
     Ungroup,
     Duplicate,
+    Merge,
     Delete,
 }
 
 /// The menu of a row of the layer list: for one layer, for one group
-/// (`heading`), or for the `many` things picked together.
-fn row_menu(ui: &mut egui::Ui, heading: bool, many: usize, can_delete: bool) -> Option<RowMenu> {
+/// (`heading`), or for the `many` things picked together. `can_merge`: there
+/// is a layer under this one to combine it with.
+fn row_menu(ui: &mut egui::Ui, heading: bool, many: usize, can_delete: bool, can_merge: bool) -> Option<RowMenu> {
     let mut chosen = None;
     let mut entry = |ui: &mut egui::Ui, enabled: bool, text: String, action: RowMenu| {
         if ui.add_enabled(enabled, egui::Button::new(text)).clicked() {
@@ -199,16 +201,21 @@ fn row_menu(ui: &mut egui::Ui, heading: bool, many: usize, can_delete: bool) -> 
     };
     if many > 1 {
         entry(ui, true, format!("Agrupar lo seleccionado ({many}) en una carpeta"), RowMenu::Group);
+        entry(ui, true, format!("Duplicar lo seleccionado ({many})"), RowMenu::Duplicate);
+        entry(ui, true, format!("Combinar lo seleccionado ({many}) en una capa"), RowMenu::Merge);
         ui.separator();
         entry(ui, can_delete, format!("Eliminar lo seleccionado ({many})"), RowMenu::Delete);
     } else if heading {
         entry(ui, true, "Meter en una carpeta nueva".into(), RowMenu::Group);
         entry(ui, true, "Desagrupar".into(), RowMenu::Ungroup);
+        entry(ui, true, "Duplicar el grupo".into(), RowMenu::Duplicate);
+        entry(ui, true, "Combinar el grupo en una capa".into(), RowMenu::Merge);
         ui.separator();
         entry(ui, can_delete, "Eliminar el grupo y su contenido".into(), RowMenu::Delete);
     } else {
         entry(ui, true, "Agrupar en una carpeta".into(), RowMenu::Group);
         entry(ui, true, "Duplicar capa".into(), RowMenu::Duplicate);
+        entry(ui, can_merge, "Combinar con la capa inferior".into(), RowMenu::Merge);
         ui.separator();
         entry(ui, can_delete, "Eliminar capa".into(), RowMenu::Delete);
     }
@@ -1420,6 +1427,50 @@ impl SharkPaintApp {
         }
     }
 
+    /// Copies what is chosen in the layer list: the layer or the whole group
+    /// in hand, or everything picked together. The copies are what is chosen
+    /// afterwards.
+    fn duplicate_picked(&mut self) {
+        let in_hand = self.in_hand();
+        let (layers, groups) = self.picks();
+        let Some((layers, groups)) = self.doc.duplicate_together(&layers, &groups) else { return };
+        self.clear_picks();
+        // The copy of what was in hand is in hand now.
+        match in_hand {
+            Pick::Group(id) => self.active_group = groups.iter().find(|(from, _)| *from == id).map(|(_, copy)| *copy),
+            Pick::Layer(_) => self.active_group = None,
+        }
+        if layers.len() + groups.len() > 1 {
+            self.picked_layers = layers.iter().map(|(_, copy)| *copy).collect();
+            self.picked_groups = groups.iter().map(|(_, copy)| *copy).collect();
+            if !self.is_picked(self.in_hand()) {
+                // What was in hand travelled inside a group: take any of the copies.
+                let any = self.picked_groups.first().map(|id| Pick::Group(*id)).or(self.picked_layers.first().map(|id| Pick::Layer(*id)));
+                if let Some(pick) = any {
+                    self.take_in_hand(pick);
+                }
+            }
+        }
+    }
+
+    /// Makes one layer of what is chosen in the layer list: everything picked
+    /// together or the group in hand; with a single layer, of it and the
+    /// layer beneath.
+    fn merge_picked(&mut self) {
+        if self.picked_count() < 2 && self.active_group.is_none() {
+            self.doc.merge_down();
+            return;
+        }
+        let (layers, groups) = self.picks();
+        if self.doc.merge_together(&layers, &groups).is_some() {
+            self.clear_picks();
+            self.active_group = None;
+            self.mask_editing = false;
+        } else {
+            self.status = "No hay nada que combinar: elige al menos dos capas o un grupo.".into();
+        }
+    }
+
     /// Deletes what is chosen in the layer list: everything picked together,
     /// or the active layer.
     fn delete_picked(&mut self) {
@@ -1638,10 +1689,21 @@ impl SharkPaintApp {
                 if ui.add(egui::Button::new("Nueva capa").shortcut_text("Ctrl+Mayús+N")).clicked() {
                     commands.push(Command::LayerAdd);
                 }
-                if ui.add(egui::Button::new("Duplicar capa").shortcut_text("Ctrl+J")).clicked() {
+                // These two act on everything picked in the layer list, or on the group in hand.
+                let picked = self.picked_count() > 1;
+                let group = self.active_group.is_some();
+                let label = if picked { "Duplicar lo seleccionado" } else if group { "Duplicar el grupo" } else { "Duplicar capa" };
+                if ui.add(egui::Button::new(label).shortcut_text("Ctrl+J")).clicked() {
                     commands.push(Command::LayerDuplicate);
                 }
-                if ui.add_enabled(active > 0, egui::Button::new("Fusionar con la inferior")).clicked() {
+                let label = if picked {
+                    "Combinar lo seleccionado en una capa"
+                } else if group {
+                    "Combinar el grupo en una capa"
+                } else {
+                    "Combinar con la capa inferior"
+                };
+                if ui.add_enabled(picked || group || active > 0, egui::Button::new(label)).clicked() {
                     commands.push(Command::LayerMerge);
                 }
                 let rasterize = egui::Button::new("Convertir texto en imagen");
@@ -3176,7 +3238,14 @@ impl SharkPaintApp {
             if tool(ui, "mas", true, "Nueva capa (Ctrl+Mayús+N)") {
                 commands.push(Command::LayerAdd);
             }
-            if tool(ui, "duplicar", true, "Duplicar capa (Ctrl+J)") {
+            let tip = if many {
+                "Duplicar todo lo seleccionado (Ctrl+J)"
+            } else if chosen_group.is_some() {
+                "Duplicar el grupo con todo lo que contiene (Ctrl+J)"
+            } else {
+                "Duplicar capa (Ctrl+J)"
+            };
+            if tool(ui, "duplicar", true, tip) {
                 commands.push(Command::LayerDuplicate);
             }
             let tip = if many {
@@ -3198,6 +3267,10 @@ impl SharkPaintApp {
                     if tool(ui, "bajar", true, "Bajar el grupo (en el borde del grupo que lo contiene, sale de él)") {
                         self.doc.move_group(id, false);
                     }
+                    let tip = if many { "Combinar todo lo seleccionado en una sola capa" } else { "Combinar el grupo en una sola capa" };
+                    if tool(ui, "fusionar", true, tip) {
+                        commands.push(Command::LayerMerge);
+                    }
                     if tool(ui, "quitar", true, "Desagrupar: las capas y los grupos de dentro se quedan") {
                         self.doc.ungroup(id);
                         self.active_group = None;
@@ -3213,7 +3286,8 @@ impl SharkPaintApp {
                     if tool(ui, "bajar", active > 0 || grouped, tip) {
                         commands.push(Command::LayerMove(false));
                     }
-                    if tool(ui, "fusionar", active > 0, "Fusionar con la capa inferior") {
+                    let tip = if many { "Combinar todo lo seleccionado en una sola capa" } else { "Combinar con la capa inferior" };
+                    if tool(ui, "fusionar", many || active > 0, tip) {
                         commands.push(Command::LayerMerge);
                     }
                     if tool(ui, "quitar", count > 1, if many { "Eliminar todo lo seleccionado" } else { "Eliminar capa" }) {
@@ -3508,7 +3582,7 @@ impl SharkPaintApp {
                         let many = if also { picked } else { 1 };
                         // A group can go as long as some layer is left outside it.
                         let deletable = if many > 1 { can_delete } else { members < layers.len() };
-                        response.context_menu(|ui| menu = row_menu(ui, true, many, deletable).or(menu));
+                        response.context_menu(|ui| menu = row_menu(ui, true, many, deletable, true).or(menu));
                     });
                 }
                 if chain.iter().any(folded) {
@@ -3641,7 +3715,8 @@ impl SharkPaintApp {
                         pointed = Some(Pick::Layer(layer.id));
                     }
                     let many = if also { picked } else { 1 };
-                    response.context_menu(|ui| menu = row_menu(ui, false, many, if many > 1 { can_delete } else { layers.len() > 1 }).or(menu));
+                    let deletable = if many > 1 { can_delete } else { layers.len() > 1 };
+                    response.context_menu(|ui| menu = row_menu(ui, false, many, deletable, i > 0).or(menu));
                     // What is being dragged is marked, with its whole group.
                     let carried = match dragging {
                         _ if drags_all => also || chain.iter().any(|id| self.picked_groups.contains(id)),
@@ -3743,7 +3818,8 @@ impl SharkPaintApp {
                     self.doc.ungroup(id);
                 }
             }
-            Some(RowMenu::Duplicate) => self.doc.duplicate_layer(),
+            Some(RowMenu::Duplicate) => self.duplicate_picked(),
+            Some(RowMenu::Merge) => self.merge_picked(),
             None => {}
         }
         if let Some((id, collapsed)) = fold_group {
@@ -4900,14 +4976,12 @@ impl SharkPaintApp {
             }
             Command::ClearLayer => self.doc.clear_active_layer(),
             Command::LayerAdd => self.doc.add_layer(),
-            Command::LayerDuplicate => self.doc.duplicate_layer(),
+            Command::LayerDuplicate => self.duplicate_picked(),
             Command::LayerDelete => self.delete_picked(),
             Command::LayerMove(up) => {
                 self.doc.move_layer(up);
             }
-            Command::LayerMerge => {
-                self.doc.merge_down();
-            }
+            Command::LayerMerge => self.merge_picked(),
             Command::LayerGroup => self.group_picked(),
             Command::Fit => self.fit_pending = true,
             Command::ActualSize => {

@@ -2750,3 +2750,184 @@ fn several_layers_move_and_go_together() {
     assert_eq!(nesting(&doc), ["1", "2:A", "3:A/B", "4:A", "5"]);
     assert_eq!(doc.active().props.name, "Capa 4");
 }
+
+#[test]
+fn groups_and_several_layers_are_duplicated() {
+    // A whole folder, with the folder inside it: the copy goes just above.
+    let (mut doc, a, b) = nested_five();
+    let picture = doc.render_rgba8(doc.bounds());
+    doc.set_active_layer(0);
+    let (layers, groups) = doc.duplicate_together(&[], &[a]).unwrap();
+    assert!(layers.is_empty());
+    assert_eq!(groups.len(), 1);
+    let twin = groups[0].1;
+    assert_eq!(groups[0].0, a);
+    assert_eq!(nesting(&doc), ["1", "2:A", "3:A/B", "4:A", "2:A copia", "3:A copia/B", "4:A copia", "5"]);
+    assert_eq!(doc.groups().len(), 4, "the folder inside was copied too");
+    let inner = doc.layers()[5].group;
+    assert!(inner != b && doc.group(inner).unwrap().parent == twin, "and its copy sits in the copy");
+    assert_eq!(doc.group(twin).unwrap().parent, doc.group(a).unwrap().parent);
+    let mut ids: Vec<u64> = doc.layers().iter().map(|layer| layer.id).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), 8, "every copy is a layer of its own");
+    assert_eq!(doc.render_rgba8(doc.bounds()), picture, "the same pixels on top of themselves");
+    // A copy is its own: changing it leaves the original alone.
+    let mut group = doc.group(twin).unwrap().clone();
+    group.visible = false;
+    doc.set_group(group, false);
+    assert!(doc.group(a).unwrap().visible);
+    assert_eq!(doc.active().props.name, "Capa 1", "the layer in hand was not among them");
+    doc.undo();
+    doc.undo();
+    assert_eq!(nesting(&doc), ["1", "2:A", "3:A/B", "4:A", "5"]);
+    assert_eq!(doc.groups().len(), 2);
+
+    // Several layers picked apart: each copy lands right above its layer, in its folder.
+    doc.set_active_layer(4);
+    let (layers, groups) = doc.duplicate_together(&layer_ids(&doc, &[5, 2]), &[]).unwrap();
+    assert!(groups.is_empty() && layers.len() == 2);
+    assert_eq!(nesting(&doc), ["1", "2:A", "2 copia:A", "3:A/B", "4:A", "5", "5 copia"]);
+    assert_eq!(doc.active().props.name, "Capa 5 copia", "the copy of the layer in hand is in hand");
+    doc.undo();
+
+    // The only layer of a folder, picked as a layer, is copied as a layer:
+    // the folder is not copied with it.
+    let (layers, groups) = doc.duplicate_together(&layer_ids(&doc, &[3]), &[]).unwrap();
+    assert!(groups.is_empty() && layers.len() == 1);
+    assert_eq!(nesting(&doc), ["1", "2:A", "3:A/B", "3 copia:A/B", "4:A", "5"]);
+    assert_eq!(doc.groups().len(), 2);
+    doc.undo();
+
+    // A folder and a loose layer together; a layer inside the folder picked
+    // as well is not copied twice.
+    let (layers, groups) = doc.duplicate_together(&layer_ids(&doc, &[1, 3]), &[b]).unwrap();
+    assert_eq!((layers.len(), groups.len()), (1, 1));
+    assert_eq!(nesting(&doc), ["1", "1 copia", "2:A", "3:A/B", "3:A/B copia", "4:A", "5"]);
+    doc.undo();
+    // A folder picked along with the folder around it goes once, inside the copy.
+    let (_, groups) = doc.duplicate_together(&[], &[a, b]).unwrap();
+    assert_eq!(groups.len(), 1);
+    assert_eq!(nesting(&doc), ["1", "2:A", "3:A/B", "4:A", "2:A copia", "3:A copia/B", "4:A copia", "5"]);
+    doc.undo();
+    assert_eq!(doc.render_rgba8(doc.bounds()), picture);
+    assert!(doc.duplicate_together(&[], &[]).is_none() && doc.duplicate_together(&[999_999], &[999_998]).is_none());
+
+    // What was copied is saved and read back as it is.
+    doc.duplicate_together(&[], &[a]).unwrap();
+    let mut file = Vec::new();
+    doc.write_to(&mut file).unwrap();
+    let loaded = Document::read_from(&mut file.as_slice()).unwrap();
+    assert_eq!(nesting(&loaded), nesting(&doc));
+}
+
+/// Whether two pictures are the same to within one step a channel.
+fn alike(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (*a as i32 - *b as i32).abs() <= 1)
+}
+
+fn layer_names(doc: &Document) -> Vec<String> {
+    doc.layers().iter().map(|layer| layer.props.name.clone()).collect()
+}
+
+#[test]
+fn several_layers_are_combined_into_one() {
+    // Two layers picked apart become one, where the upper one was; the
+    // picture stays as it was and the layer between them is left alone.
+    let mut doc = five_layers();
+    let picture = doc.render_rgba8(doc.bounds());
+    let made = doc.merge_together(&layer_ids(&doc, &[2, 4]), &[]).unwrap();
+    assert_eq!(layer_names(&doc), ["Capa 1", "Capa 3", "Capa 4", "Capa 5"]);
+    assert_eq!(doc.active().id, made, "the new layer is the one in hand");
+    assert_eq!(doc.render_rgba8(doc.bounds()), picture);
+    let merged = &doc.layers()[2];
+    assert_eq!(merged.pixel(75, 25), [32768, 0, 0, 32768], "it holds the red of layer 2");
+    assert_eq!(merged.pixel(175, 25), [0, 0, 32768, 32768], "and the blue of layer 4");
+    assert_eq!(merged.pixel(125, 25)[3], 0, "but not the green of the layer between");
+    doc.undo();
+    assert_eq!(layer_names(&doc), ["Capa 1", "Capa 2", "Capa 3", "Capa 4", "Capa 5"]);
+    assert_eq!(doc.render_rgba8(doc.bounds()), picture);
+    assert!(doc.merge_together(&layer_ids(&doc, &[3]), &[]).is_none(), "one layer alone is nothing to combine");
+    assert!(doc.merge_together(&[], &[]).is_none());
+
+    // Opacities are worked into the pixels: half-clear layers over each other.
+    let mut doc = Document::new(120, 60);
+    doc.draw_shape(Shape::Rectangle, (0.0, 0.0), (120.0, 60.0), [128, 128, 128], 1.0, true, 1.0);
+    for (color, x) in [([255, 0, 0], 10.0), ([0, 255, 0], 40.0)] {
+        doc.add_layer();
+        doc.draw_shape(Shape::Rectangle, (x, 10.0), (x + 60.0, 50.0), color, 1.0, true, 1.0);
+        let mut props = doc.active().props.clone();
+        props.opacity = 0.5;
+        doc.set_layer_props(doc.active_layer(), props, false);
+    }
+    let picture = doc.render_rgba8(doc.bounds());
+    let ids: Vec<u64> = doc.layers()[1..].iter().map(|layer| layer.id).collect();
+    doc.merge_together(&ids, &[]).unwrap();
+    assert_eq!(doc.layers().len(), 2);
+    assert!((doc.active().props.opacity - 1.0).abs() < 1e-6, "the new layer is fully there; its pixels carry the opacity");
+    assert!(alike(&doc.render_rgba8(doc.bounds()), &picture));
+
+    // A whole folder: its own opacity goes into the pixels, a hidden layer
+    // in it is left out, and the layer takes the folder's name and place.
+    let (mut doc, a, _) = nested_five();
+    let mut group = doc.group(a).unwrap().clone();
+    group.opacity = 0.5;
+    doc.set_group(group, false);
+    let mut hidden = doc.layers()[3].props.clone();
+    hidden.visible = false;
+    doc.set_layer_props(3, hidden, false);
+    let picture = doc.render_rgba8(doc.bounds());
+    doc.merge_together(&[], &[a]).unwrap();
+    assert_eq!(layer_names(&doc), ["Capa 1", "A", "Capa 5"]);
+    assert!(doc.groups().is_empty() && doc.layers()[1].group == 0);
+    assert!(alike(&doc.render_rgba8(doc.bounds()), &picture));
+    assert_eq!(doc.layers()[1].pixel(175, 25)[3], 0, "nothing of the hidden layer");
+    assert!((16_300..=16_500).contains(&doc.layers()[1].pixel(75, 25)[3]), "half there, as the folder was");
+
+    // Every layer of a folder picked as layers: the result stays in the
+    // folder, and the folder's own setting is not counted twice.
+    let (mut doc, a, b) = nested_five();
+    let mut group = doc.group(a).unwrap().clone();
+    group.opacity = 0.5;
+    doc.set_group(group, false);
+    let picture = doc.render_rgba8(doc.bounds());
+    doc.merge_together(&layer_ids(&doc, &[2, 3, 4]), &[]).unwrap();
+    assert_eq!(layer_names(&doc), ["Capa 1", "Capa 4", "Capa 5"]);
+    assert_eq!(doc.layers()[1].group, a);
+    assert!(doc.group(b).is_none() && doc.group(a).is_some());
+    assert_eq!(doc.layers()[1].pixel(75, 25)[3], 32768, "whole in the layer; the folder still halves it");
+    assert!(alike(&doc.render_rgba8(doc.bounds()), &picture));
+
+    // A mask is worked in, and layers clipped to the same layer stay clipped to it.
+    let mut doc = Document::new(200, 100);
+    doc.draw_shape(Shape::Rectangle, (40.0, 20.0), (160.0, 80.0), [255, 0, 0], 1.0, true, 1.0);
+    for color in [[0, 0, 255], [0, 255, 0]] {
+        doc.add_layer();
+        doc.draw_shape(Shape::Rectangle, (0.0, 0.0), (200.0, if color[2] == 255 { 50.0 } else { 100.0 }), color, 1.0, true, 0.5);
+        let mut props = doc.active().props.clone();
+        props.clip = true;
+        doc.set_layer_props(doc.active_layer(), props, false);
+    }
+    assert!(doc.add_mask());
+    doc.edit_mask = true;
+    line(&mut doc, &hard_brush(30.0), [0, 0, 0], true, (100.0, 0.0), (100.0, 100.0));
+    doc.edit_mask = false;
+    let picture = doc.render_rgba8(doc.bounds());
+    assert_eq!(pixel(&doc, 10, 10), [255, 255, 255, 255], "clipped: nothing outside the red");
+    let ids: Vec<u64> = doc.layers()[1..].iter().map(|layer| layer.id).collect();
+    doc.merge_together(&ids, &[]).unwrap();
+    assert_eq!(doc.layers().len(), 2);
+    assert!(doc.active().props.clip && doc.active().mask.is_none());
+    assert!(alike(&doc.render_rgba8(doc.bounds()), &picture));
+    // Combined with the layer they were clipped to, the clipping is in the pixels.
+    let ids: Vec<u64> = doc.layers().iter().map(|layer| layer.id).collect();
+    doc.merge_together(&ids, &[]).unwrap();
+    assert_eq!(doc.layers().len(), 1);
+    assert!(!doc.active().props.clip);
+    assert!(alike(&doc.render_rgba8(doc.bounds()), &picture));
+    assert_eq!(doc.active().pixel(10, 10)[3], 0);
+    doc.undo();
+    doc.undo();
+    assert_eq!(doc.layers().len(), 3);
+    assert_eq!(doc.render_rgba8(doc.bounds()), picture);
+}

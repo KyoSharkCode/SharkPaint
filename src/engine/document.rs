@@ -815,14 +815,39 @@ impl Document {
         let paper = self.paper.map(|v| (v as u32 * ONE + 127) / 255);
         let to8 = |v: u32| ((v.min(ONE) * 255 + ONE / 2) >> 15) as u8;
         let paper8 = [to8(paper[0]), to8(paper[1]), to8(paper[2])];
+        let shows = |layer: &Layer| !only_reference || layer.props.reference;
+        self.composite(rect, shows, [paper[0], paper[1], paper[2], ONE], |x, y, color| {
+            let o = ((y - rect.y0) as usize * w + (x - rect.x0) as usize) * 4;
+            match color {
+                Some(c) => {
+                    out[o] = to8(c[0]);
+                    out[o + 1] = to8(c[1]);
+                    out[o + 2] = to8(c[2]);
+                }
+                None => out[o..o + 3].copy_from_slice(&paper8),
+            }
+        });
+        out
+    }
 
+    /// Combines the layers that `shows` lets through, over `ground`
+    /// (premultiplied, 15 bits a channel), for every pixel of `rect`, which
+    /// must lie inside the canvas. `put` is given each pixel's place and
+    /// colour, or `None` where no layer has anything at all.
+    pub(super) fn composite(
+        &self,
+        rect: IRect,
+        shows: impl Fn(&Layer) -> bool,
+        ground: [u32; 4],
+        mut put: impl FnMut(i32, i32, Option<[u32; 4]>),
+    ) {
         // Whether each layer shows and how strongly, groups counted in.
         let display: Vec<(bool, u32)> = self
             .layers
             .iter()
             .map(|layer| {
                 let (shown, opacity) = self.layer_display(layer);
-                (shown && (!only_reference || layer.props.reference), opacity)
+                (shown && shows(layer), opacity)
             })
             .collect();
         // The groups each layer is gathered into before reaching the picture.
@@ -868,15 +893,13 @@ impl Document {
                 }
                 for y in y0..y1 {
                     let row = (y - oy) as usize * TILE;
-                    let out_row = (y - rect.y0) as usize * w;
                     for x in x0..x1 {
-                        let o = (out_row + (x - rect.x0) as usize) * 4;
                         if tiles.is_empty() {
-                            out[o..o + 3].copy_from_slice(&paper8);
+                            put(x, y, None);
                             continue;
                         }
                         let i = row + (x - ox) as usize;
-                        let mut c = [paper[0], paper[1], paper[2], ONE];
+                        let mut c = ground;
                         // Groups that blend as one gather their layers apart, one
                         // inside another, and go over what is beneath them when
                         // the next thing that is not theirs comes up.
@@ -912,14 +935,11 @@ impl Document {
                             let under = if depth == 0 { &mut c } else { &mut open[depth - 1].1 };
                             blend_over(under, gathered.map(|v| v as u16), group.opacity, group.blend);
                         }
-                        out[o] = to8(c[0]);
-                        out[o + 1] = to8(c[1]);
-                        out[o + 2] = to8(c[2]);
+                        put(x, y, Some(c));
                     }
                 }
             }
         }
-        out
     }
 
     // --- Internals ------------------------------------------------------------
