@@ -6,7 +6,9 @@
 //! in the stack. Every operation here keeps it.
 
 use super::document::Document;
-use super::layer::{BlendMode, Layer, LayerGroup, ONE};
+use std::sync::Arc;
+
+use super::layer::{BlendMode, Layer, LayerGroup, Tile, ONE, TILE};
 
 /// A group whose layers are combined apart and blended in as one.
 #[derive(Clone, Copy)]
@@ -218,21 +220,33 @@ impl Document {
         (rest, groups)
     }
 
-    /// Puts several layers and groups, by their ids, together in a new group
-    /// and returns its id. They keep the order they had; the new group goes
-    /// where the topmost of them was, inside the innermost group that held
-    /// them all. Layers left unpicked in between stay outside, underneath.
-    pub fn group_together(&mut self, layers: &[u64], groups: &[u64]) -> Option<u64> {
-        let (carried, whole) = self.picked(layers, groups);
+    /// What goes along when a pick is taken just as it was made: the groups
+    /// picked go whole (the outermost of them), and so do the layers in them;
+    /// a layer picked on its own stays a layer, even the only one of its group.
+    fn picked_as_is(&self, layers: &[u64], groups: &[u64]) -> (Vec<bool>, Vec<u64>) {
+        let outermost = |group: &&LayerGroup| {
+            groups.contains(&group.id) && !self.group_chain(group.parent).iter().any(|id| groups.contains(id))
+        };
+        let whole: Vec<u64> = self.groups.iter().filter(outermost).map(|group| group.id).collect();
+        let carried = self
+            .layers
+            .iter()
+            .map(|layer| layers.contains(&layer.id) || self.group_chain(layer.group).iter().any(|id| whole.contains(id)))
+            .collect();
+        (carried, whole)
+    }
+
+    /// Where things picked together are gathered: the groups they all share,
+    /// the outermost first, and the place among the layers left behind, just
+    /// above the topmost of them and never inside a neighbouring group.
+    fn gathering(&self, carried: &[bool], whole: &[u64]) -> Option<(Vec<u64>, usize)> {
         let top = carried.iter().rposition(|carried| *carried)?;
-        // What each picked thing sits in, the outermost group first; the new
-        // group goes in what they all share.
         let outside_in = |group: u64| {
             let mut chain = self.group_chain(group);
             chain.reverse();
             chain
         };
-        let loose = self.layers.iter().zip(&carried).filter(|(layer, carried)| {
+        let loose = self.layers.iter().zip(carried).filter(|(layer, carried)| {
             **carried && !self.group_chain(layer.group).iter().any(|id| whole.contains(id))
         });
         let holders = loose.map(|(layer, _)| layer.group).chain(whole.iter().map(|id| parent_of(&self.groups, *id)));
@@ -245,14 +259,98 @@ impl Document {
             });
         }
         let shared = shared?;
-        let parent = shared.last().copied().unwrap_or(0);
-        // The new group takes the place of the topmost picked thing among
-        // what that group holds: just above it, never inside a neighbour.
         let upto = match outside_in(self.layers[top].group).get(shared.len()) {
             Some(child) => self.group_range(*child).map_or(top, |(_, last)| last),
             None => top,
         };
         let at = (0..=upto).filter(|i| !carried[*i]).count();
+        Some((shared, at))
+    }
+
+    /// Makes one layer out of several layers and groups, by their ids, and
+    /// returns its id. The layer holds what they showed together: opacities,
+    /// blend modes, masks and the settings of the groups combined are worked
+    /// into its pixels; hidden layers are left out; text becomes picture. It
+    /// goes where the topmost of them was, inside the group they shared, and
+    /// takes that layer's name (or the group's, when one group is combined).
+    /// `None` if there is nothing to combine: a single layer on its own.
+    pub fn merge_together(&mut self, layers: &[u64], groups: &[u64]) -> Option<u64> {
+        let (carried, whole) = self.picked_as_is(layers, groups);
+        let count = carried.iter().filter(|carried| **carried).count();
+        if count == 0 || (count == 1 && whole.is_empty()) {
+            return None;
+        }
+        let (shared, at) = self.gathering(&carried, &whole)?;
+        let parent = shared.last().copied().unwrap_or(0);
+        let top = carried.iter().rposition(|carried| *carried)?;
+        let in_group = |layer: &Layer| self.group_chain(layer.group).iter().any(|id| whole.contains(id));
+        let only_a_group = whole.len() == 1 && self.layers.iter().zip(&carried).all(|(layer, carried)| !carried || in_group(layer));
+        let name = match self.group(whole.first().copied().unwrap_or(0)) {
+            Some(group) if only_a_group => group.name.clone(),
+            _ => self.layers[top].props.name.clone(),
+        };
+
+        // A picture of what is picked and nothing else, as it shows inside
+        // the group it stays in: that group and those around it play no part.
+        let mut apart = Document::new(self.width, self.height);
+        apart.groups = self.groups.clone();
+        for group in apart.groups.iter_mut().filter(|group| shared.contains(&group.id)) {
+            (group.visible, group.opacity, group.blend) = (true, 1.0, BlendMode::Normal);
+        }
+        // Layers clipped to a layer that is not coming along cannot be
+        // clipped to it in the picture. If that is all of them, and to the
+        // same layer, the result stays clipped to it instead.
+        apart.layers.clear();
+        let mut base = (0, false);
+        let mut orphans = Vec::new();
+        for (index, layer) in self.layers.iter().enumerate() {
+            if !layer.props.clip || index == 0 {
+                base = (index, carried[index]);
+            }
+            if !carried[index] {
+                continue;
+            }
+            let mut layer = layer.clone();
+            if layer.props.clip && index > 0 && !base.1 {
+                layer.props.clip = false;
+                orphans.push(base.0);
+            }
+            apart.layers.push(layer);
+        }
+        let clipped = orphans.len() == count && orphans.iter().all(|base| *base == orphans[0]);
+
+        let mut merged = Layer::new(self.width, self.height, name);
+        apart.composite(apart.bounds(), |_| true, [0; 4], |x, y, color| {
+            let Some(color) = color.filter(|color| color[3] > 0) else { return };
+            let (x, y) = (x as usize, y as usize);
+            let place = merged.tile_index(x / TILE, y / TILE);
+            let tile = Arc::make_mut(merged.tiles[place].get_or_insert_with(|| Arc::new(Tile::empty())));
+            tile.0[(y % TILE) * TILE + x % TILE] = color.map(|value| value.min(ONE) as u16);
+        });
+        merged.id = self.next_version();
+        merged.version = merged.id;
+        merged.group = parent;
+        merged.props.clip = clipped;
+        let id = merged.id;
+
+        let mut stack: Vec<Layer> =
+            self.layers.iter().zip(&carried).filter(|(_, carried)| !**carried).map(|(layer, _)| layer.clone()).collect();
+        stack.insert(at, merged);
+        if !self.restack(stack, self.groups.clone()) {
+            return None;
+        }
+        self.active_layer = self.layers.iter().position(|layer| layer.id == id).unwrap_or(0);
+        Some(id)
+    }
+
+    /// Puts several layers and groups, by their ids, together in a new group
+    /// and returns its id. They keep the order they had; the new group goes
+    /// where the topmost of them was, inside the innermost group that held
+    /// them all. Layers left unpicked in between stay outside, underneath.
+    pub fn group_together(&mut self, layers: &[u64], groups: &[u64]) -> Option<u64> {
+        let (carried, whole) = self.picked(layers, groups);
+        let (shared, at) = self.gathering(&carried, &whole)?;
+        let parent = shared.last().copied().unwrap_or(0);
         let group = self.fresh_group(parent);
         let id = group.id;
         let mut all = self.groups.clone();
@@ -277,6 +375,88 @@ impl Document {
         let (stack, all) = self.gathered(&carried, &whole, at, parent, self.groups.clone());
         let same = all == self.groups && stack.iter().zip(&self.layers).all(|(a, b)| a.id == b.id && a.group == b.group);
         !same && self.restack(stack, all)
+    }
+
+    /// Copies several layers and groups, by their ids, as one undoable step.
+    /// A group is copied whole, with the groups and layers in it, and its copy
+    /// goes just above it, in the same place; a layer's copy goes just above
+    /// the layer, in the same group. The copies of what was picked are named
+    /// "… copia". Returns each thing copied with its copy, as (original, copy)
+    /// ids: the layers picked on their own, then the groups.
+    #[allow(clippy::type_complexity)]
+    pub fn duplicate_together(&mut self, layers: &[u64], groups: &[u64]) -> Option<(Vec<(u64, u64)>, Vec<(u64, u64)>)> {
+        // The groups that go whole: those picked, unless a group around them was too.
+        let before = self.groups.clone();
+        let whole: Vec<u64> = before
+            .iter()
+            .filter(|group| groups.contains(&group.id) && !chain_of(&before, group.parent).iter().any(|id| groups.contains(id)))
+            .map(|group| group.id)
+            .collect();
+        // For each layer, the whole group it travels in, if any.
+        let carrier = |layer: &Layer| chain_of(&before, layer.group).into_iter().find(|id| whole.contains(id));
+        if !self.layers.iter().any(|layer| layers.contains(&layer.id) || carrier(layer).is_some()) {
+            return None;
+        }
+        self.checkpoint_layers();
+        let in_hand = self.layers[self.active_layer].id;
+
+        // Every group inside a whole one gets a twin; the twins nest as the originals do.
+        let mut twins: Vec<(u64, u64)> = Vec::new();
+        for group in &before {
+            if chain_of(&before, group.id).iter().any(|id| whole.contains(id)) {
+                twins.push((group.id, self.next_version()));
+            }
+        }
+        let twin = |id: u64| twins.iter().find(|(from, _)| *from == id).map(|(_, to)| *to);
+        for group in &before {
+            let Some(id) = twin(group.id) else { continue };
+            let mut copy = group.clone();
+            copy.id = id;
+            if whole.contains(&group.id) {
+                copy.name = format!("{} copia", copy.name);
+            } else {
+                copy.parent = twin(group.parent).unwrap_or(group.parent);
+            }
+            self.groups.push(copy);
+        }
+
+        // The stack again, each copy right above what it copies: a layer's at
+        // once, a group's when the last of its layers has gone by.
+        let stack = std::mem::take(&mut self.layers);
+        let mut copied: Vec<(u64, u64)> = Vec::new();
+        let mut waiting: Vec<Layer> = Vec::new();
+        let mut walking: Option<u64> = None;
+        let mut hand = in_hand;
+        for layer in stack {
+            let within = carrier(&layer);
+            if within != walking {
+                self.layers.append(&mut waiting);
+            }
+            walking = within;
+            let picked = layers.contains(&layer.id);
+            let mut copy = (within.is_some() || picked).then(|| layer.clone());
+            self.layers.push(layer);
+            let Some(mut copy) = copy.take() else { continue };
+            let original = copy.id;
+            copy.id = self.next_version();
+            if original == in_hand {
+                hand = copy.id;
+            }
+            if within.is_some() {
+                copy.group = twin(copy.group).unwrap_or(copy.group);
+                waiting.push(copy);
+            } else {
+                copy.props.name = format!("{} copia", copy.props.name);
+                copied.push((original, copy.id));
+                self.layers.push(copy);
+            }
+        }
+        self.layers.append(&mut waiting);
+        // The copy of the layer in hand is the one in hand now.
+        self.active_layer = self.layers.iter().position(|layer| layer.id == hand).unwrap_or(0);
+        self.mark_dirty(self.bounds());
+        let groups = whole.iter().filter_map(|id| Some((*id, twin(*id)?))).collect();
+        Some((copied, groups))
     }
 
     /// Deletes several layers and groups, by their ids, with everything the
