@@ -11,9 +11,15 @@
 <link href="https://fonts.googleapis.com/css2?family=Cherry+Bomb+One&family=Fredoka:wght@600;700&family=M+PLUS+Rounded+1c:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="texto.css">
 </head>
-<body>
+<body data-titulo-es="SharkPaint · Firma del código" data-titulo-en="SharkPaint · Code signing">
+<nav class="idioma" aria-label="Idioma / Language">
+  <button type="button" data-idioma="es" aria-pressed="true">ES</button>
+  <button type="button" data-idioma="en" aria-pressed="false">EN</button>
+</nav>
 <main>
-  <a class="volver" href="./"><img src="icono.png" alt=""> SharkPaint</a>
+  <a class="volver enlace-idioma" href="./"><img src="icono.png" alt=""> SharkPaint</a>
+
+  <div class="es">
   <h1>Política de firma del código</h1>
   <p class="fecha">Última actualización: 20 de diciembre de 2026</p>
 
@@ -54,26 +60,64 @@
 
     <h2>Privacidad</h2>
     <p>SharkPaint no envía información a otros sistemas: no se conecta a internet. Los detalles están
-      en su <a href="privacidad.html">política de privacidad</a>.</p>
+      en su <a class="enlace-idioma" href="privacidad.html">política de privacidad</a>.</p>
 
     <h2>Avisos</h2>
     <p>Si crees que un archivo firmado con el certificado de SharkPaint no viene de este proyecto o se ha
       usado mal, avisa en <a href="https://github.com/KyoSharkCode/SharkPaint/issues">GitHub</a>.</p>
-
-    <h2 lang="en">In English</h2>
-    <div lang="en">
-      <p><b>Status:</b> pending. SharkPaint is applying for free code signing provided by SignPath.io,
-        with a certificate by SignPath Foundation. Until it is approved, releases are not signed.</p>
-      <p><b>What is signed:</b> <code>SharkPaint.exe</code> and the installer of each release, built only
-        by GitHub Actions from the public repository, on a <code>vX.Y.Z</code> tag.</p>
-      <p><b>Team roles:</b> committer and reviewer: KyoSumiVT (@KyoSharkCode); approver: KyoSumiVT.
-        Every signing request is approved manually. Team accounts must use multi-factor authentication.</p>
-      <p><b>Privacy:</b> this program does not transfer information to other networked systems: it never
-        connects to the internet. See the <a href="privacidad.html">privacy policy</a>.</p>
-    </div>
+  </div>
   </div>
 
-  <footer>© 2026 KyoSumiVT · <a href="./">Descargar SharkPaint</a> · <a href="privacidad.html">Privacidad</a></footer>
+  <div class="en">
+  <h1>Code signing policy</h1>
+  <p class="fecha">Last updated: December 20, 2026</p>
+
+  <div class="tarjeta">
+    <h2>Status</h2>
+    <p class="resumen"><b>Pending.</b> SharkPaint is applying for free code signing provided by
+      <a href="https://signpath.io">SignPath.io</a>, with a certificate by
+      <a href="https://signpath.org">SignPath Foundation</a>. Until it is approved, releases are not
+      signed and Windows may show a warning when installing them.</p>
+
+    <h2>What is signed</h2>
+    <ul>
+      <li>The SharkPaint executable (<code>SharkPaint.exe</code>) and the installer
+        (<code>SharkPaint-X.Y.Z-Setup.exe</code>) of each release published on
+        <a href="https://github.com/KyoSharkCode/SharkPaint/releases">GitHub Releases</a>.</li>
+      <li>Only what is built from this project's code is signed.</li>
+    </ul>
+
+    <h2>How it is built</h2>
+    <ul>
+      <li>Everything that is signed is built by GitHub Actions, from the public code of the
+        <a href="https://github.com/KyoSharkCode/SharkPaint">KyoSharkCode/SharkPaint</a> repository, with
+        the <code>.github/workflows/build.yml</code> workflow. Nothing built on a personal computer is
+        ever signed.</li>
+      <li>Signing only happens when a version is published: a <code>vX.Y.Z</code> tag on the main
+        branch, which must match the project's version.</li>
+      <li>Every signing request is approved manually by an approver before the release is published.</li>
+    </ul>
+
+    <h2>Team and roles</h2>
+    <ul>
+      <li><b>Committer and reviewer:</b> KyoSumiVT (<a href="https://github.com/KyoSharkCode">@KyoSharkCode</a>).
+        Every change reaches the main branch through pull requests she reviews.</li>
+      <li><b>Approver:</b> KyoSumiVT.</li>
+    </ul>
+    <p>The team's accounts on GitHub and SignPath must use multi-factor authentication.</p>
+
+    <h2>Privacy</h2>
+    <p>This program does not transfer information to other networked systems: it never connects to
+      the internet. The details are in its <a class="enlace-idioma" href="privacidad.html">privacy policy</a>.</p>
+
+    <h2>Reports</h2>
+    <p>If you think a file signed with SharkPaint's certificate does not come from this project or has
+      been misused, report it on <a href="https://github.com/KyoSharkCode/SharkPaint/issues">GitHub</a>.</p>
+  </div>
+  </div>
+
+  <footer>© 2026 KyoSumiVT · <a class="enlace-idioma" href="./"><span class="es">Descargar SharkPaint</span><span class="en">Download SharkPaint</span></a> · <a class="enlace-idioma" href="privacidad.html"><span class="es">Privacidad</span><span class="en">Privacy</span></a></footer>
 </main>
+<script src="idioma.js"></script>
 </body>
 </html>

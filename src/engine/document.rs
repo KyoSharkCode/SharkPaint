@@ -1,5 +1,7 @@
 //! The document: layers, the stroke in progress, and undo history.
 
+use crate::i18n::tr;
+use crate::trfmt;
 use std::sync::Arc;
 
 use super::brush::BrushSettings;
@@ -132,7 +134,7 @@ pub struct Document {
 impl Document {
     pub fn new(width: usize, height: usize) -> Self {
         let (width, height) = (width.max(1), height.max(1));
-        Document::from_layers(width, height, vec![Layer::new(width, height, "Capa 1")], 0)
+        Document::from_layers(width, height, vec![Layer::new(width, height, tr("Capa 1", "Layer 1"))], 0)
     }
 
     /// Builds a document from an existing stack (bottom layer first).
@@ -210,7 +212,7 @@ impl Document {
     /// Adds an empty layer above the active one and selects it.
     pub fn add_layer(&mut self) {
         self.checkpoint_layers();
-        let name = format!("Capa {}", self.next_layer_number);
+        let name = trfmt!("Capa {}", "Layer {}", self.next_layer_number);
         self.next_layer_number += 1;
         let mut layer = Layer::new(self.width, self.height, name);
         layer.id = self.stamp();
@@ -225,7 +227,7 @@ impl Document {
     pub fn duplicate_layer(&mut self) {
         self.checkpoint_layers();
         let mut copy = self.active().clone();
-        copy.props.name = format!("{} copia", copy.props.name);
+        copy.props.name = trfmt!("{} copia", "{} copy", copy.props.name);
         copy.id = self.stamp();
         self.active_layer += 1;
         self.layers.insert(self.active_layer, copy);

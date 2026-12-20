@@ -4,6 +4,7 @@
 //! which keeps low-flow brush buildup smooth where 8 bits would band. Tiles are
 //! reference counted so undo snapshots share untouched data with the live layer.
 
+use crate::i18n::tr;
 use std::sync::Arc;
 
 /// Fixed-point representation of 1.0.
@@ -90,12 +91,12 @@ impl BlendMode {
     pub fn name(&self) -> &'static str {
         match self {
             BlendMode::Normal => "Normal",
-            BlendMode::Multiply => "Multiplicar",
-            BlendMode::Screen => "Trama",
-            BlendMode::Overlay => "Superponer",
-            BlendMode::Darken => "Oscurecer",
-            BlendMode::Lighten => "Aclarar",
-            BlendMode::Add => "Sumar",
+            BlendMode::Multiply => tr("Multiplicar", "Multiply"),
+            BlendMode::Screen => tr("Trama", "Screen"),
+            BlendMode::Overlay => tr("Superponer", "Overlay"),
+            BlendMode::Darken => tr("Oscurecer", "Darken"),
+            BlendMode::Lighten => tr("Aclarar", "Lighten"),
+            BlendMode::Add => tr("Sumar", "Add"),
         }
     }
 
@@ -233,7 +234,7 @@ impl TextSpec {
     /// A name for the layer, taken from the start of the text.
     pub fn layer_name(&self) -> String {
         let name: String = self.content.lines().next().unwrap_or("").trim().chars().take(24).collect();
-        if name.is_empty() { "Texto".to_owned() } else { name }
+        if name.is_empty() { tr("Texto", "Text").to_owned() } else { name }
     }
 }
 

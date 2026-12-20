@@ -1,5 +1,6 @@
 //! Brush parameters, tip shapes and the built-in presets.
 
+use crate::i18n::tr;
 use std::sync::Arc;
 
 use super::layer::BlendMode;
@@ -79,6 +80,35 @@ impl TipImage {
             level(lower) + (level(lower + 1) - level(lower)) * blend
         };
         value / 255.0
+    }
+}
+
+impl TipImage {
+    /// The name to show: in the language of the interface for the tips every
+    /// installation has, as it was given for an imported one.
+    pub fn display_name(&self) -> &str {
+        match self.id.as_str() {
+            "carbon" => tr("Carboncillo", "Charcoal"),
+            "cerdas" => tr("Cerdas", "Bristles"),
+            "tiza" => tr("Tiza", "Chalk"),
+            "salpicadura" => tr("Salpicadura", "Spatter"),
+            "hoja" => tr("Hoja", "Leaf"),
+            "estrella" => tr("Estrella", "Star"),
+            _ => &self.name,
+        }
+    }
+}
+
+impl PaperTexture {
+    /// The name to show, in the language of the interface.
+    pub fn display_name(&self) -> &str {
+        match self.id.as_str() {
+            "fino" => tr("Papel fino", "Fine paper"),
+            "rugoso" => tr("Papel rugoso", "Rough paper"),
+            "acuarela" => tr("Papel de acuarela", "Watercolour paper"),
+            "lienzo" => tr("Lienzo", "Canvas"),
+            _ => &self.name,
+        }
     }
 }
 
@@ -287,10 +317,10 @@ impl BrushPreset {
 
     pub fn name(&self) -> &'static str {
         match self {
-            BrushPreset::Lapiz => "Lápiz",
-            BrushPreset::Tinta => "Tinta",
-            BrushPreset::Marcador => "Marcador",
-            BrushPreset::Aerografo => "Aerógrafo",
+            BrushPreset::Lapiz => tr("Lápiz", "Pencil"),
+            BrushPreset::Tinta => tr("Tinta", "Ink"),
+            BrushPreset::Marcador => tr("Marcador", "Marker"),
+            BrushPreset::Aerografo => tr("Aerógrafo", "Airbrush"),
         }
     }
 

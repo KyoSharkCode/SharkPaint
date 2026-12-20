@@ -15,11 +15,13 @@ use sharkpaint::engine::{
     font_names, read_psd, render_text,
 };
 
-use crate::brushes::{Brush, BrushLibrary, OWN_CATEGORY};
+use crate::brushes::{own_category, Brush, BrushLibrary};
 use crate::icons::icon;
+use sharkpaint::i18n::tr;
+use sharkpaint::trfmt;
 use crate::theme;
 use crate::widgets::{self, ButtonKind, Deslizador};
-use crate::settings::{self, Settings};
+use crate::settings::{self, LanguageChoice, Settings};
 use crate::view::{View, MAX_ZOOM, MIN_ZOOM};
 
 const DEFAULT_SIZE: [usize; 2] = [3000, 2000];
@@ -69,23 +71,23 @@ enum Tool {
 }
 
 impl Tool {
-    /// (tool, id, name, shortcut letter) in tool bar order. The id is what the
-    /// shortcuts are saved under, so it never changes.
-    const ALL: [(Tool, &'static str, &'static str, &'static str); 10] = [
-        (Tool::Pincel, "pincel", "Pincel", "B"),
-        (Tool::Borrador, "borrador", "Borrador", "E"),
-        (Tool::Difuminar, "difuminar", "Difuminar", "D"),
-        (Tool::Relleno, "relleno", "Relleno", "G"),
-        (Tool::Cuentagotas, "cuentagotas", "Cuentagotas", "I"),
-        (Tool::Mover, "mover", "Mover capa", "V"),
-        (Tool::Transformar, "transformar", "Transformar", "T"),
-        (Tool::Seleccion, "seleccion", "Selección", "S"),
-        (Tool::Forma, "forma", "Formas", "U"),
-        (Tool::Texto, "texto", "Texto", "A"),
+    /// (tool, id, name in Spanish and in English, shortcut letter) in tool bar
+    /// order. The id is what the shortcuts are saved under, so it never changes.
+    const ALL: [(Tool, &'static str, (&'static str, &'static str), &'static str); 10] = [
+        (Tool::Pincel, "pincel", ("Pincel", "Brush"), "B"),
+        (Tool::Borrador, "borrador", ("Borrador", "Eraser"), "E"),
+        (Tool::Difuminar, "difuminar", ("Difuminar", "Smudge"), "D"),
+        (Tool::Relleno, "relleno", ("Relleno", "Fill"), "G"),
+        (Tool::Cuentagotas, "cuentagotas", ("Cuentagotas", "Eyedropper"), "I"),
+        (Tool::Mover, "mover", ("Mover capa", "Move layer"), "V"),
+        (Tool::Transformar, "transformar", ("Transformar", "Transform"), "T"),
+        (Tool::Seleccion, "seleccion", ("Selección", "Selection"), "S"),
+        (Tool::Forma, "forma", ("Formas", "Shapes"), "U"),
+        (Tool::Texto, "texto", ("Texto", "Text"), "A"),
     ];
 
     fn name(self) -> &'static str {
-        Tool::ALL.iter().find(|t| t.0 == self).map_or("", |t| t.2)
+        Tool::ALL.iter().find(|t| t.0 == self).map_or("", |t| tr(t.2 .0, t.2 .1))
     }
 
     /// The icon of the tool: the family's where it has one, its own otherwise.
@@ -119,11 +121,12 @@ enum SelectShape {
 }
 
 impl SelectShape {
-    const ALL: [(SelectShape, &'static str); 4] = [
-        (SelectShape::Rectangulo, "Rectángulo"),
-        (SelectShape::Elipse, "Elipse"),
-        (SelectShape::Libre, "Forma libre"),
-        (SelectShape::Varita, "Varita mágica"),
+    /// Each way of selecting, with its name in Spanish and in English.
+    const ALL: [(SelectShape, (&'static str, &'static str)); 4] = [
+        (SelectShape::Rectangulo, ("Rectángulo", "Rectangle")),
+        (SelectShape::Elipse, ("Elipse", "Ellipse")),
+        (SelectShape::Libre, ("Forma libre", "Freehand")),
+        (SelectShape::Varita, ("Varita mágica", "Magic wand")),
     ];
 
     /// The outline of a selection dragged from `from` to `to`, in canvas
@@ -218,24 +221,24 @@ fn row_menu(ui: &mut egui::Ui, heading: bool, many: usize, can_delete: bool, can
         }
     };
     if many > 1 {
-        entry(ui, true, format!("Agrupar lo seleccionado ({many}) en una carpeta"), RowMenu::Group);
-        entry(ui, true, format!("Duplicar lo seleccionado ({many})"), RowMenu::Duplicate);
-        entry(ui, true, format!("Combinar lo seleccionado ({many}) en una capa"), RowMenu::Merge);
+        entry(ui, true, trfmt!("Agrupar lo seleccionado ({many}) en una carpeta", "Group the selection ({many}) into a folder"), RowMenu::Group);
+        entry(ui, true, trfmt!("Duplicar lo seleccionado ({many})", "Duplicate the selection ({many})"), RowMenu::Duplicate);
+        entry(ui, true, trfmt!("Combinar lo seleccionado ({many}) en una capa", "Merge the selection ({many}) into one layer"), RowMenu::Merge);
         ui.separator();
-        entry(ui, can_delete, format!("Eliminar lo seleccionado ({many})"), RowMenu::Delete);
+        entry(ui, can_delete, trfmt!("Eliminar lo seleccionado ({many})", "Delete the selection ({many})"), RowMenu::Delete);
     } else if heading {
-        entry(ui, true, "Meter en una carpeta nueva".into(), RowMenu::Group);
-        entry(ui, true, "Desagrupar".into(), RowMenu::Ungroup);
-        entry(ui, true, "Duplicar el grupo".into(), RowMenu::Duplicate);
-        entry(ui, true, "Combinar el grupo en una capa".into(), RowMenu::Merge);
+        entry(ui, true, tr("Meter en una carpeta nueva", "Put into a new folder").into(), RowMenu::Group);
+        entry(ui, true, tr("Desagrupar", "Ungroup").into(), RowMenu::Ungroup);
+        entry(ui, true, tr("Duplicar el grupo", "Duplicate group").into(), RowMenu::Duplicate);
+        entry(ui, true, tr("Combinar el grupo en una capa", "Merge the group into one layer").into(), RowMenu::Merge);
         ui.separator();
-        entry(ui, can_delete, "Eliminar el grupo y su contenido".into(), RowMenu::Delete);
+        entry(ui, can_delete, tr("Eliminar el grupo y su contenido", "Delete the group and its contents").into(), RowMenu::Delete);
     } else {
-        entry(ui, true, "Agrupar en una carpeta".into(), RowMenu::Group);
-        entry(ui, true, "Duplicar capa".into(), RowMenu::Duplicate);
-        entry(ui, can_merge, "Combinar con la capa inferior".into(), RowMenu::Merge);
+        entry(ui, true, tr("Agrupar en una carpeta", "Group into a folder").into(), RowMenu::Group);
+        entry(ui, true, tr("Duplicar capa", "Duplicate layer").into(), RowMenu::Duplicate);
+        entry(ui, can_merge, tr("Combinar con la capa inferior", "Merge with the layer below").into(), RowMenu::Merge);
         ui.separator();
-        entry(ui, can_delete, "Eliminar capa".into(), RowMenu::Delete);
+        entry(ui, can_delete, tr("Eliminar capa", "Delete layer").into(), RowMenu::Delete);
     }
     chosen
 }
@@ -732,6 +735,8 @@ pub struct SharkPaintApp {
     recent: Vec<[u8; 3]>,
     /// Shortcut key of each tool, in `Tool::ALL` order.
     tool_keys: Vec<Key>,
+    /// The language chosen in the preferences.
+    language: LanguageChoice,
     /// The settings as last written to disk.
     saved_settings: Settings,
     prefs_open: bool,
@@ -877,6 +882,7 @@ impl SharkPaintApp {
             ref_texture: None,
             refs_rect: None,
             pointer_on_references: false,
+            language: LanguageChoice::Auto,
             palette: Vec::new(),
             recent: Vec::new(),
             tool_keys: Tool::ALL.iter().map(|t| t.0.default_key()).collect(),
@@ -903,6 +909,7 @@ impl SharkPaintApp {
         app.brush_index = app.library.brushes.iter().position(|b| b.settings == app.brush);
         app.brush_source = app.brush_index;
         let stored = Settings::load();
+        app.language = stored.language;
         app.autosave_minutes = stored.autosave_minutes;
         app.fold_color = stored.fold_color;
         app.fold_properties = stored.fold_properties;
@@ -937,6 +944,7 @@ impl SharkPaintApp {
 
     fn current_settings(&self) -> Settings {
         Settings {
+            language: self.language,
             autosave_minutes: self.autosave_minutes,
             fold_color: self.fold_color,
             fold_properties: self.fold_properties,
@@ -1030,10 +1038,10 @@ impl SharkPaintApp {
                 if self.doc.revision() == revision {
                     self.drop_recovery();
                 }
-                self.status = "Proyecto guardado automáticamente.".into();
+                self.status = tr("Proyecto guardado automáticamente.", "Project saved automatically.").into();
             }
-            Ok(Err(e)) => self.status = format!("No se pudo guardar automáticamente: {e}"),
-            Err(_) => self.status = "No se pudo guardar automáticamente.".into(),
+            Ok(Err(e)) => self.status = trfmt!("No se pudo guardar automáticamente: {e}", "Could not save automatically: {e}"),
+            Err(_) => self.status = tr("No se pudo guardar automáticamente.", "Could not save automatically.").into(),
         }
     }
 
@@ -1052,15 +1060,15 @@ impl SharkPaintApp {
         let Some(path) = self.recovery_prompt.clone() else { return };
         let mut choice = None;
         // It has to be answered: dismissing it would leave the copy to be overwritten.
-        widgets::dialog(ctx, "Recuperar dibujo", |ui| {
-                ui.label("SharkPaint no se cerró bien la última vez y guardó una copia del dibujo.");
-                ui.label("¿Quieres recuperarla?");
+        widgets::dialog(ctx, tr("Recuperar dibujo", "Recover drawing"), |ui| {
+                ui.label(tr("SharkPaint no se cerró bien la última vez y guardó una copia del dibujo.", "SharkPaint did not close properly last time and kept a copy of the drawing."));
+                ui.label(tr("¿Quieres recuperarla?", "Do you want to recover it?"));
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if widgets::button(ui, "Recuperar", ButtonKind::Primary, true).clicked() {
+                    if widgets::button(ui, tr("Recuperar", "Recover"), ButtonKind::Primary, true).clicked() {
                         choice = Some(true);
                     }
-                    if widgets::button(ui, "Descartar", ButtonKind::Plain, true).clicked() {
+                    if widgets::button(ui, tr("Descartar", "Discard"), ButtonKind::Plain, true).clicked() {
                         choice = Some(false);
                     }
                 });
@@ -1073,9 +1081,9 @@ impl SharkPaintApp {
                         // Recovered work has never been saved by the user.
                         self.saved_revision = u64::MAX;
                         self.autosave_revision = self.doc.revision();
-                        self.status = "Dibujo recuperado. Guárdalo para conservarlo.".into();
+                        self.status = tr("Dibujo recuperado. Guárdalo para conservarlo.", "Drawing recovered. Save it to keep it.").into();
                     }
-                    Err(e) => self.status = format!("No se pudo recuperar el dibujo: {e}"),
+                    Err(e) => self.status = trfmt!("No se pudo recuperar el dibujo: {e}", "Could not recover the drawing: {e}"),
                 }
                 self.recovery_prompt = None;
             }
@@ -1087,36 +1095,70 @@ impl SharkPaintApp {
         }
     }
 
-    /// Preferences: the shortcut key of each tool.
+    /// Changes the language of the interface, at once.
+    fn set_language(&mut self, choice: LanguageChoice) {
+        // The brushes a new installation has are named in the language of the
+        // interface while nobody has changed the library.
+        let untouched = self.library.brushes == self.library.default_brushes();
+        self.language = choice;
+        sharkpaint::i18n::set_language(choice.language());
+        if untouched {
+            self.library.brushes = self.library.default_brushes();
+            self.saved_brushes = self.library.to_text();
+        }
+    }
+
+    /// Preferences: the language, automatic saving and the shortcut key of each tool.
     fn preferences_window(&mut self, ctx: &egui::Context) {
         let mut close = false;
-        let (_, dismissed) = widgets::dialog(ctx, "Preferencias", |ui| {
-                widgets::title(ui, "Autoguardado");
+        let (_, dismissed) = widgets::dialog(ctx, tr("Preferencias", "Preferences"), |ui| {
+                widgets::title(ui, tr("Idioma", "Language"));
+                let mut choice = self.language;
                 ui.horizontal(|ui| {
-                    ui.label("Guardar el proyecto");
+                    for (option, name) in [
+                        (LanguageChoice::Auto, tr("Automático", "Automatic")),
+                        (LanguageChoice::Spanish, "Español"),
+                        (LanguageChoice::English, "English"),
+                    ] {
+                        if widgets::tab(ui, name, choice == option).clicked() {
+                            choice = option;
+                        }
+                    }
+                });
+                ui.label(tr(
+                    "Automático: el idioma de Windows. Los nombres que ya tienen tus capas y tus pinceles no cambian.",
+                    "Automatic: the language of Windows. The names your layers and brushes already have do not change.",
+                ));
+                if choice != self.language {
+                    self.set_language(choice);
+                }
+                ui.add_space(8.0);
+                widgets::title(ui, tr("Autoguardado", "Autosave"));
+                ui.horizontal(|ui| {
+                    ui.label(tr("Guardar el proyecto", "Save the project"));
                     let shown = match self.autosave_minutes {
-                        0 => "nunca (solo a mano)".to_owned(),
-                        1 => "cada minuto".to_owned(),
-                        n => format!("cada {n} minutos"),
+                        0 => tr("nunca (solo a mano)", "never (only by hand)").to_owned(),
+                        1 => tr("cada minuto", "every minute").to_owned(),
+                        n => trfmt!("cada {n} minutos", "every {n} minutes"),
                     };
                     egui::ComboBox::from_id_salt("autoguardado").selected_text(shown).show_ui(ui, |ui| {
-                        ui.selectable_value(&mut self.autosave_minutes, 0, "nunca (solo a mano)");
-                        ui.selectable_value(&mut self.autosave_minutes, 1, "cada minuto");
+                        ui.selectable_value(&mut self.autosave_minutes, 0, tr("nunca (solo a mano)", "never (only by hand)"));
+                        ui.selectable_value(&mut self.autosave_minutes, 1, tr("cada minuto", "every minute"));
                         for minutes in [2, 5, 10, 15, 30] {
-                            ui.selectable_value(&mut self.autosave_minutes, minutes, format!("cada {minutes} minutos"));
+                            ui.selectable_value(&mut self.autosave_minutes, minutes, trfmt!("cada {minutes} minutos", "every {minutes} minutes"));
                         }
                     });
                 });
-                ui.label("Se guarda en el propio archivo del proyecto, si ya lo tiene y hay cambios.");
-                ui.label("Un dibujo que aún no has guardado sigue protegido por la copia de recuperación.");
+                ui.label(tr("Se guarda en el propio archivo del proyecto, si ya lo tiene y hay cambios.", "It is saved to the project's own file, if it has one and there are changes."));
+                ui.label(tr("Un dibujo que aún no has guardado sigue protegido por la copia de recuperación.", "A drawing you have not saved yet is still protected by the recovery copy."));
                 ui.add_space(8.0);
-                widgets::title(ui, "Atajos de las herramientas");
-                ui.label("Si eliges una tecla que ya usa otra herramienta, se intercambian.");
+                widgets::title(ui, tr("Atajos de las herramientas", "Tool shortcuts"));
+                ui.label(tr("Si eliges una tecla que ya usa otra herramienta, se intercambian.", "If you choose a key another tool already uses, they swap."));
                 ui.add_space(4.0);
                 let mut change = None;
                 egui::Grid::new("atajos_herramientas").num_columns(2).spacing([16.0, 6.0]).show(ui, |ui| {
-                    for (slot, (_, _, label, _)) in Tool::ALL.iter().enumerate() {
-                        ui.label(*label);
+                    for (slot, (tool, ..)) in Tool::ALL.iter().enumerate() {
+                        ui.label(tool.name());
                         egui::ComboBox::from_id_salt(("tecla", slot))
                             .selected_text(self.tool_keys[slot].name())
                             .width(60.0)
@@ -1141,10 +1183,10 @@ impl SharkPaintApp {
                     self.tool_keys[slot] = key;
                 }
                 ui.add_space(4.0);
-                ui.label("M, R y F quedan reservadas para mover, rotar y voltear el lienzo.");
+                ui.label(tr("M, R y F quedan reservadas para mover, rotar y voltear el lienzo.", "M, R and F are reserved for moving, rotating and flipping the canvas."));
                 ui.horizontal(|ui| {
-                    close = widgets::button(ui, "Cerrar", ButtonKind::Primary, true).clicked();
-                    if widgets::button(ui, "Restablecer atajos", ButtonKind::Plain, true).clicked() {
+                    close = widgets::button(ui, tr("Cerrar", "Close"), ButtonKind::Primary, true).clicked();
+                    if widgets::button(ui, tr("Restablecer atajos", "Reset shortcuts"), ButtonKind::Plain, true).clicked() {
                         self.tool_keys = Tool::ALL.iter().map(|t| t.0.default_key()).collect();
                     }
                 });
@@ -1156,7 +1198,7 @@ impl SharkPaintApp {
     /// same screen every Shark app has.
     fn about_window(&mut self, ctx: &egui::Context) {
         let mut close = false;
-        let (_, dismissed) = widgets::dialog(ctx, "Acerca de", |ui| {
+        let (_, dismissed) = widgets::dialog(ctx, tr("Acerca de", "About"), |ui| {
             ui.set_width(460.0);
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new("SharkPaint").font(theme::bold(22.0)).color(theme::TEXTO));
@@ -1164,32 +1206,41 @@ impl SharkPaintApp {
                 ui.label(egui::RichText::new(version).size(theme::TAM_TEXTO_PEQUENO).color(theme::TEXTO_SECUNDARIO));
             });
             ui.add(
-                egui::Label::new(
+                egui::Label::new(tr(
                     "Software libre bajo la licencia GPL 3.0. El nombre, el logotipo y el icono son una marca de \
                      KyoSumiVT y no entran en la GPL. No recoge datos ni se conecta a internet: tus dibujos se quedan \
                      en tu equipo.",
-                )
+                    "Free software under the GPL 3.0 licence. The name, the logo and the icon are a trademark of \
+                     KyoSumiVT and are not covered by the GPL. It collects no data and never connects to the \
+                     internet: your drawings stay on your computer.",
+                ))
                 .wrap(),
             );
             ui.add_space(4.0);
-            ui.label(egui::RichText::new("¿Quién es KyoSumi?").font(theme::bold(theme::TAM_TEXTO)).color(theme::TEXTO));
+            let who = tr("¿Quién es KyoSumi?", "Who is KyoSumi?");
+            ui.label(egui::RichText::new(who).font(theme::bold(theme::TAM_TEXTO)).color(theme::TEXTO));
             ui.add(
-                egui::Label::new(
+                egui::Label::new(tr(
                     "Soy Kyo Sumi, VTuber (KyoSumiVT en Twitch, Kick, YouTube y TikTok) y creadora de SharkTools, \
                      una suite de apps pensadas para hacerle la vida más fácil a quien crea contenido. No soy \
                      desarrolladora: las ideo, las diseño y las pruebo, y están hechas con inteligencia artificial, \
                      con la ayuda de Zoe (Claude, de Anthropic). Puedes bajar cada app por separado o la suite \
                      completa. ¡Gracias por estar aquí!",
-                )
+                    "I am Kyo Sumi, a VTuber (KyoSumiVT on Twitch, Kick, YouTube and TikTok) and the creator of \
+                     SharkTools, a suite of apps made to make life easier for people who create content. I am not \
+                     a developer: I come up with them, design them and test them, and they are made with \
+                     artificial intelligence, with the help of Zoe (Claude, by Anthropic). You can get each app \
+                     on its own or the whole suite. Thank you for being here!",
+                ))
                 .wrap(),
             );
             // The links open in the browser: the app itself never connects.
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 16.0;
                 for (text, url) in [
-                    ("Código en GitHub", REPOSITORY.to_owned()),
-                    ("Reportar un error o proponer una idea", format!("{REPOSITORY}/issues")),
-                    ("Licencias", format!("{REPOSITORY}/blob/main/licenses/LEEME.md")),
+                    (tr("Código en GitHub", "Code on GitHub"), REPOSITORY.to_owned()),
+                    (tr("Reportar un error o proponer una idea", "Report a bug or suggest an idea"), format!("{REPOSITORY}/issues")),
+                    (tr("Licencias", "Licences"), format!("{REPOSITORY}/blob/main/licenses/LEEME.md")),
                 ] {
                     if widgets::text_button(ui, text, theme::ACENTO).clicked() {
                         ui.ctx().open_url(egui::OpenUrl::new_tab(url));
@@ -1197,7 +1248,7 @@ impl SharkPaintApp {
                 }
             });
             ui.add_space(4.0);
-            close = widgets::button(ui, "Cerrar", ButtonKind::Primary, true).clicked();
+            close = widgets::button(ui, tr("Cerrar", "Close"), ButtonKind::Primary, true).clicked();
         });
         self.about_open = !(close || dismissed);
     }
@@ -1234,19 +1285,19 @@ impl SharkPaintApp {
         if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("psd")) {
             match std::fs::read(&path).and_then(|data| read_psd(&data)) {
                 Ok(doc) => {
-                    self.status = format!("Abierto desde un documento .psd: {}. Al guardar se creará un proyecto de SharkPaint.", path.display());
+                    self.status = trfmt!("Abierto desde un documento .psd: {}. Al guardar se creará un proyecto de SharkPaint.", "Opened from a .psd document: {}. Saving will create a SharkPaint project.", path.display());
                     self.replace_document(doc, None);
                 }
-                Err(e) => self.status = format!("No se pudo abrir {}: {e}", path.display()),
+                Err(e) => self.status = trfmt!("No se pudo abrir {}: {e}", "Could not open {}: {e}", path.display()),
             }
             return;
         }
         match Document::load(&path) {
             Ok(doc) => {
-                self.status = format!("Abierto: {}", path.display());
+                self.status = trfmt!("Abierto: {}", "Opened: {}", path.display());
                 self.replace_document(doc, Some(path));
             }
-            Err(e) => self.status = format!("No se pudo abrir {}: {e}", path.display()),
+            Err(e) => self.status = trfmt!("No se pudo abrir {}: {e}", "Could not open {}: {e}", path.display()),
         }
     }
 
@@ -1264,10 +1315,10 @@ impl SharkPaintApp {
                     .as_ref()
                     .and_then(|p| p.file_name())
                     .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| format!("dibujo.{PROJECT_EXTENSION}"));
+                    .unwrap_or_else(|| trfmt!("dibujo.{PROJECT_EXTENSION}", "drawing.{PROJECT_EXTENSION}"));
                 let Some(mut path) = rfd::FileDialog::new()
-                    .set_title("Guardar proyecto")
-                    .add_filter("Proyecto de SharkPaint", &[PROJECT_EXTENSION])
+                    .set_title(tr("Guardar proyecto", "Save project"))
+                    .add_filter(tr("Proyecto de SharkPaint", "SharkPaint project"), &[PROJECT_EXTENSION])
                     .set_file_name(name)
                     .save_file()
                 else {
@@ -1281,7 +1332,7 @@ impl SharkPaintApp {
         };
         match self.doc.save(&path) {
             Ok(()) => {
-                self.status = format!("Guardado: {}", path.display());
+                self.status = trfmt!("Guardado: {}", "Saved: {}", path.display());
                 self.saved_revision = self.doc.revision();
                 self.last_save = std::time::Instant::now();
                 self.path = Some(path);
@@ -1289,7 +1340,7 @@ impl SharkPaintApp {
                 true
             }
             Err(e) => {
-                self.status = format!("No se pudo guardar: {e}");
+                self.status = trfmt!("No se pudo guardar: {e}", "Could not save: {e}");
                 false
             }
         }
@@ -1311,10 +1362,10 @@ impl SharkPaintApp {
             }
             Discarding::Open => {
                 let picked = rfd::FileDialog::new()
-                    .set_title("Abrir")
-                    .add_filter("Proyectos y documentos .psd", &[PROJECT_EXTENSION, "psd"])
-                    .add_filter("Proyecto de SharkPaint", &[PROJECT_EXTENSION])
-                    .add_filter("Documento .psd", &["psd"])
+                    .set_title(tr("Abrir", "Open"))
+                    .add_filter(tr("Proyectos y documentos .psd", "Projects and .psd documents"), &[PROJECT_EXTENSION, "psd"])
+                    .add_filter(tr("Proyecto de SharkPaint", "SharkPaint project"), &[PROJECT_EXTENSION])
+                    .add_filter(tr("Documento .psd", ".psd document"), &["psd"])
                     .pick_file();
                 if let Some(path) = picked {
                     self.load_project(path);
@@ -1331,17 +1382,17 @@ impl SharkPaintApp {
     fn confirm_window(&mut self, ctx: &egui::Context) {
         let Some(action) = self.confirm else { return };
         let mut choice = None;
-        let (_, dismissed) = widgets::dialog(ctx, "Cambios sin guardar", |ui| {
-                ui.label("El dibujo tiene cambios sin guardar. ¿Quieres guardarlos antes de continuar?");
+        let (_, dismissed) = widgets::dialog(ctx, tr("Cambios sin guardar", "Unsaved changes"), |ui| {
+                ui.label(tr("El dibujo tiene cambios sin guardar. ¿Quieres guardarlos antes de continuar?", "The drawing has unsaved changes. Do you want to save them before going on?"));
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if widgets::button(ui, "Guardar", ButtonKind::Primary, true).clicked() {
+                    if widgets::button(ui, tr("Guardar", "Save"), ButtonKind::Primary, true).clicked() {
                         choice = Some(0);
                     }
-                    if widgets::button(ui, "No guardar", ButtonKind::Plain, true).clicked() {
+                    if widgets::button(ui, tr("No guardar", "Don't save"), ButtonKind::Plain, true).clicked() {
                         choice = Some(1);
                     }
-                    if widgets::button(ui, "Cancelar", ButtonKind::Plain, true).clicked() {
+                    if widgets::button(ui, tr("Cancelar", "Cancel"), ButtonKind::Plain, true).clicked() {
                         choice = Some(2);
                     }
                 });
@@ -1371,7 +1422,7 @@ impl SharkPaintApp {
             .as_ref()
             .and_then(|p| p.file_name())
             .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "Sin título".to_owned());
+            .unwrap_or_else(|| tr("Sin título", "Untitled").to_owned());
         let mark = if self.modified() { "*" } else { "" };
         let title = format!("{name}{mark} — SharkPaint");
         if title != self.window_title {
@@ -1531,7 +1582,7 @@ impl SharkPaintApp {
             self.active_group = None;
             self.mask_editing = false;
         } else {
-            self.status = "No hay nada que combinar: elige al menos dos capas o un grupo.".into();
+            self.status = tr("No hay nada que combinar: elige al menos dos capas o un grupo.", "There is nothing to merge: choose at least two layers or a group.").into();
         }
     }
 
@@ -1544,7 +1595,7 @@ impl SharkPaintApp {
                 self.clear_picks();
                 self.active_group = None;
             } else {
-                self.status = "No se puede eliminar todo: tiene que quedar al menos una capa.".into();
+                self.status = tr("No se puede eliminar todo: tiene que quedar al menos una capa.", "Not everything can be deleted: at least one layer has to stay.").into();
             }
         } else {
             self.doc.delete_layer();
@@ -1676,232 +1727,232 @@ impl SharkPaintApp {
             ui.add(logo.fit_to_exact_size(Vec2::splat(22.0)));
             ui.label(egui::RichText::new("SharkPaint").font(theme::bold(15.0)).color(theme::TEXTO));
             ui.add_space(6.0);
-            ui.menu_button("Archivo", |ui| {
-                if ui.add(egui::Button::new("Nuevo lienzo…").shortcut_text("Ctrl+N")).clicked() {
+            ui.menu_button(tr("Archivo", "File"), |ui| {
+                if ui.add(egui::Button::new(tr("Nuevo lienzo…", "New canvas…")).shortcut_text("Ctrl+N")).clicked() {
                     commands.push(Command::NewDialog);
                 }
-                if ui.add(egui::Button::new("Abrir…").shortcut_text("Ctrl+O")).clicked() {
+                if ui.add(egui::Button::new(tr("Abrir…", "Open…")).shortcut_text("Ctrl+O")).clicked() {
                     commands.push(Command::Open);
                 }
                 ui.separator();
-                if ui.add(egui::Button::new("Guardar").shortcut_text("Ctrl+S")).clicked() {
+                if ui.add(egui::Button::new(tr("Guardar", "Save")).shortcut_text("Ctrl+S")).clicked() {
                     commands.push(Command::Save);
                 }
-                if ui.add(egui::Button::new("Guardar como…").shortcut_text("Ctrl+Mayús+S")).clicked() {
+                if ui.add(egui::Button::new(tr("Guardar como…", "Save as…")).shortcut_text(tr("Ctrl+Mayús+S", "Ctrl+Shift+S"))).clicked() {
                     commands.push(Command::SaveAs);
                 }
-                if ui.button("Insertar imagen…").clicked() {
+                if ui.button(tr("Insertar imagen…", "Insert image…")).clicked() {
                     commands.push(Command::InsertImage);
                 }
-                if ui.add(egui::Button::new("Exportar PNG…").shortcut_text("Ctrl+E")).clicked() {
+                if ui.add(egui::Button::new(tr("Exportar PNG…", "Export PNG…")).shortcut_text("Ctrl+E")).clicked() {
                     commands.push(Command::ExportPng);
                 }
-                if ui.button("Exportar PSD…").on_hover_text("Documento .psd, con capas y grupos").clicked() {
+                if ui.button(tr("Exportar PSD…", "Export PSD…")).on_hover_text(tr("Documento .psd, con capas y grupos", ".psd document, with layers and groups")).clicked() {
                     commands.push(Command::ExportPsd);
                 }
                 ui.separator();
-                if ui.button("Salir").clicked() {
+                if ui.button(tr("Salir", "Quit")).clicked() {
                     commands.push(Command::Quit);
                 }
             });
-            ui.menu_button("Editar", |ui| {
-                let undo = egui::Button::new("Deshacer").shortcut_text("Ctrl+Z");
+            ui.menu_button(tr("Editar", "Edit"), |ui| {
+                let undo = egui::Button::new(tr("Deshacer", "Undo")).shortcut_text("Ctrl+Z");
                 if ui.add_enabled(self.doc.can_undo(), undo).clicked() {
                     commands.push(Command::Undo);
                 }
-                let redo = egui::Button::new("Rehacer").shortcut_text("Ctrl+Mayús+Z");
+                let redo = egui::Button::new(tr("Rehacer", "Redo")).shortcut_text(tr("Ctrl+Mayús+Z", "Ctrl+Shift+Z"));
                 if ui.add_enabled(self.doc.can_redo(), redo).clicked() {
                     commands.push(Command::Redo);
                 }
                 ui.separator();
-                if ui.button("Preferencias…").clicked() {
+                if ui.button(tr("Preferencias…", "Preferences…")).clicked() {
                     commands.push(Command::Preferences);
                 }
                 ui.separator();
-                if ui.add(egui::Button::new("Cortar").shortcut_text("Ctrl+X")).clicked() {
+                if ui.add(egui::Button::new(tr("Cortar", "Cut")).shortcut_text("Ctrl+X")).clicked() {
                     commands.push(Command::Copy(true));
                 }
-                if ui.add(egui::Button::new("Copiar").shortcut_text("Ctrl+C")).clicked() {
+                if ui.add(egui::Button::new(tr("Copiar", "Copy")).shortcut_text("Ctrl+C")).clicked() {
                     commands.push(Command::Copy(false));
                 }
-                if ui.add(egui::Button::new("Pegar").shortcut_text("Ctrl+V")).clicked() {
+                if ui.add(egui::Button::new(tr("Pegar", "Paste")).shortcut_text("Ctrl+V")).clicked() {
                     commands.push(Command::PasteImage);
                 }
             });
-            ui.menu_button("Lienzo", |ui| {
-                if ui.button("Tamaño del lienzo…").on_hover_text("Añade o quita espacio alrededor del dibujo").clicked() {
+            ui.menu_button(tr("Lienzo", "Canvas"), |ui| {
+                if ui.button(tr("Tamaño del lienzo…", "Canvas size…")).on_hover_text(tr("Añade o quita espacio alrededor del dibujo", "Adds or removes space around the drawing")).clicked() {
                     commands.push(Command::CanvasSize(false));
                 }
-                if ui.button("Redimensionar imagen…").on_hover_text("Agranda o reduce el dibujo entero").clicked() {
+                if ui.button(tr("Redimensionar imagen…", "Resize image…")).on_hover_text(tr("Agranda o reduce el dibujo entero", "Enlarges or shrinks the whole drawing")).clicked() {
                     commands.push(Command::CanvasSize(true));
                 }
-                let crop = egui::Button::new("Recortar a la selección");
+                let crop = egui::Button::new(tr("Recortar a la selección", "Crop to the selection"));
                 if ui.add_enabled(self.doc.selection().is_some(), crop).clicked() {
                     commands.push(Command::CropToSelection);
                 }
                 ui.separator();
-                if ui.button("Voltear lienzo horizontalmente").on_hover_text("Todas las capas a la vez").clicked() {
+                if ui.button(tr("Voltear lienzo horizontalmente", "Flip canvas horizontally")).on_hover_text(tr("Todas las capas a la vez", "All layers at once")).clicked() {
                     commands.push(Command::FlipCanvas(true));
                 }
-                if ui.button("Voltear lienzo verticalmente").on_hover_text("Todas las capas a la vez").clicked() {
+                if ui.button(tr("Voltear lienzo verticalmente", "Flip canvas vertically")).on_hover_text(tr("Todas las capas a la vez", "All layers at once")).clicked() {
                     commands.push(Command::FlipCanvas(false));
                 }
             });
-            ui.menu_button("Capa", |ui| {
+            ui.menu_button(tr("Capa", "Layer"), |ui| {
                 let many = self.doc.layers().len() > 1;
                 let active = self.doc.active_layer();
-                if ui.add(egui::Button::new("Nueva capa").shortcut_text("Ctrl+Mayús+N")).clicked() {
+                if ui.add(egui::Button::new(tr("Nueva capa", "New layer")).shortcut_text(tr("Ctrl+Mayús+N", "Ctrl+Shift+N"))).clicked() {
                     commands.push(Command::LayerAdd);
                 }
                 // These two act on everything picked in the layer list, or on the group in hand.
                 let picked = self.picked_count() > 1;
                 let group = self.active_group.is_some();
-                let label = if picked { "Duplicar lo seleccionado" } else if group { "Duplicar el grupo" } else { "Duplicar capa" };
+                let label = if picked { tr("Duplicar lo seleccionado", "Duplicate the selection") } else if group { tr("Duplicar el grupo", "Duplicate group") } else { tr("Duplicar capa", "Duplicate layer") };
                 if ui.add(egui::Button::new(label).shortcut_text("Ctrl+J")).clicked() {
                     commands.push(Command::LayerDuplicate);
                 }
                 let label = if picked {
-                    "Combinar lo seleccionado en una capa"
+                    tr("Combinar lo seleccionado en una capa", "Merge the selection into one layer")
                 } else if group {
-                    "Combinar el grupo en una capa"
+                    tr("Combinar el grupo en una capa", "Merge the group into one layer")
                 } else {
-                    "Combinar con la capa inferior"
+                    tr("Combinar con la capa inferior", "Merge with the layer below")
                 };
                 if ui.add_enabled(picked || group || active > 0, egui::Button::new(label)).clicked() {
                     commands.push(Command::LayerMerge);
                 }
-                let rasterize = egui::Button::new("Convertir texto en imagen");
+                let rasterize = egui::Button::new(tr("Convertir texto en imagen", "Convert text to image"));
                 if ui
                     .add_enabled(self.doc.active_is_text(), rasterize)
-                    .on_hover_text("La capa de texto pasa a ser una capa normal")
+                    .on_hover_text(tr("La capa de texto pasa a ser una capa normal", "The text layer becomes a normal layer"))
                     .clicked()
                 {
                     commands.push(Command::RasterizeText);
                 }
-                ui.menu_button("Máscara", |ui| {
+                ui.menu_button(tr("Máscara", "Mask"), |ui| {
                     let mask = self.doc.active().mask.as_ref().map(|mask| mask.props.visible);
-                    let add = if self.doc.selection().is_some() { "Añadir desde la selección" } else { "Añadir" };
+                    let add = if self.doc.selection().is_some() { tr("Añadir desde la selección", "Add from the selection") } else { tr("Añadir", "Add") };
                     if ui.add_enabled(mask.is_none(), egui::Button::new(add)).clicked() {
                         commands.push(Command::MaskAdd);
                     }
-                    let toggle = if mask == Some(false) { "Activar" } else { "Desactivar" };
+                    let toggle = if mask == Some(false) { tr("Activar", "Enable") } else { tr("Desactivar", "Disable") };
                     if ui.add_enabled(mask.is_some(), egui::Button::new(toggle)).clicked() {
                         commands.push(Command::MaskToggle);
                     }
-                    if ui.add_enabled(mask.is_some(), egui::Button::new("Invertir")).clicked() {
+                    if ui.add_enabled(mask.is_some(), egui::Button::new(tr("Invertir", "Invert"))).clicked() {
                         commands.push(Command::MaskInvert);
                     }
                     if ui
-                        .add_enabled(mask.is_some(), egui::Button::new("Aplicar"))
-                        .on_hover_text("Borra de la capa lo que la máscara oculta y quita la máscara")
+                        .add_enabled(mask.is_some(), egui::Button::new(tr("Aplicar", "Apply")))
+                        .on_hover_text(tr("Borra de la capa lo que la máscara oculta y quita la máscara", "Erases from the layer what the mask hides and removes the mask"))
                         .clicked()
                     {
                         commands.push(Command::MaskApply);
                     }
                     if ui
-                        .add_enabled(mask.is_some(), egui::Button::new("Eliminar"))
-                        .on_hover_text("Quita la máscara; la capa vuelve a verse entera")
+                        .add_enabled(mask.is_some(), egui::Button::new(tr("Eliminar", "Delete")))
+                        .on_hover_text(tr("Quita la máscara; la capa vuelve a verse entera", "Removes the mask; the whole layer shows again"))
                         .clicked()
                     {
                         commands.push(Command::MaskRemove);
                     }
                 });
                 ui.separator();
-                if ui.add_enabled(active + 1 < self.doc.layers().len(), egui::Button::new("Subir")).clicked() {
+                if ui.add_enabled(active + 1 < self.doc.layers().len(), egui::Button::new(tr("Subir", "Move up"))).clicked() {
                     commands.push(Command::LayerMove(true));
                 }
-                if ui.add_enabled(active > 0, egui::Button::new("Bajar")).clicked() {
+                if ui.add_enabled(active > 0, egui::Button::new(tr("Bajar", "Move down"))).clicked() {
                     commands.push(Command::LayerMove(false));
                 }
                 ui.separator();
-                if ui.button("Voltear horizontalmente").clicked() {
+                if ui.button(tr("Voltear horizontalmente", "Flip horizontally")).clicked() {
                     commands.push(Command::FlipContents(true));
                 }
-                if ui.button("Voltear verticalmente").clicked() {
+                if ui.button(tr("Voltear verticalmente", "Flip vertically")).clicked() {
                     commands.push(Command::FlipContents(false));
                 }
                 ui.separator();
-                if ui.button("Limpiar capa").clicked() {
+                if ui.button(tr("Limpiar capa", "Clear layer")).clicked() {
                     commands.push(Command::ClearLayer);
                 }
-                if ui.add_enabled(many, egui::Button::new("Eliminar capa")).clicked() {
+                if ui.add_enabled(many, egui::Button::new(tr("Eliminar capa", "Delete layer"))).clicked() {
                     commands.push(Command::LayerDelete);
                 }
             });
-            ui.menu_button("Selección", |ui| {
+            ui.menu_button(tr("Selección", "Selection"), |ui| {
                 let selected = self.doc.selection().is_some();
-                if ui.add(egui::Button::new("Seleccionar todo").shortcut_text("Ctrl+A")).clicked() {
+                if ui.add(egui::Button::new(tr("Seleccionar todo", "Select all")).shortcut_text("Ctrl+A")).clicked() {
                     commands.push(Command::SelectAll);
                 }
-                if ui.add_enabled(selected, egui::Button::new("Deseleccionar").shortcut_text("Ctrl+D")).clicked() {
+                if ui.add_enabled(selected, egui::Button::new(tr("Deseleccionar", "Deselect")).shortcut_text("Ctrl+D")).clicked() {
                     commands.push(Command::Deselect);
                 }
-                if ui.add(egui::Button::new("Invertir selección").shortcut_text("Ctrl+Mayús+I")).clicked() {
+                if ui.add(egui::Button::new(tr("Invertir selección", "Invert selection")).shortcut_text(tr("Ctrl+Mayús+I", "Ctrl+Shift+I"))).clicked() {
                     commands.push(Command::InvertSelection);
                 }
                 ui.separator();
-                if ui.add_enabled(selected, egui::Button::new("Borrar lo seleccionado").shortcut_text("Supr")).clicked() {
+                if ui.add_enabled(selected, egui::Button::new(tr("Borrar lo seleccionado", "Erase the selection")).shortcut_text(tr("Supr", "Del"))).clicked() {
                     commands.push(Command::DeleteSelected);
                 }
                 ui.separator();
-                let what = if selected { "la selección" } else { "la capa" };
-                if ui.button(format!("Voltear {what} horizontalmente")).clicked() {
+                let what = if selected { tr("la selección", "the selection") } else { tr("la capa", "the layer") };
+                if ui.button(trfmt!("Voltear {what} horizontalmente", "Flip {what} horizontally")).clicked() {
                     commands.push(Command::FlipContents(true));
                 }
-                if ui.button(format!("Voltear {what} verticalmente")).clicked() {
+                if ui.button(trfmt!("Voltear {what} verticalmente", "Flip {what} vertically")).clicked() {
                     commands.push(Command::FlipContents(false));
                 }
             });
-            ui.menu_button("Ver", |ui| {
+            ui.menu_button(tr("Ver", "View"), |ui| {
                 let item = |ui: &mut egui::Ui, text: &str, key: &str| {
                     ui.add(egui::Button::new(text).shortcut_text(key)).clicked()
                 };
-                if item(ui, "Ajustar a la ventana", "Ctrl+0") {
+                if item(ui, tr("Ajustar a la ventana", "Fit to window"), "Ctrl+0") {
                     commands.push(Command::Fit);
                 }
-                if item(ui, "Tamaño real (100 %)", "Ctrl+1") {
+                if item(ui, tr("Tamaño real (100 %)", "Actual size (100 %)"), "Ctrl+1") {
                     commands.push(Command::ActualSize);
                 }
-                if item(ui, "Acercar", "Ctrl++") {
+                if item(ui, tr("Acercar", "Zoom in"), "Ctrl++") {
                     commands.push(Command::Zoom(1.25));
                 }
-                if item(ui, "Alejar", "Ctrl+-") {
+                if item(ui, tr("Alejar", "Zoom out"), "Ctrl+-") {
                     commands.push(Command::Zoom(0.8));
                 }
                 ui.separator();
-                if item(ui, "Rotar a la izquierda", "4") {
+                if item(ui, tr("Rotar a la izquierda", "Rotate left"), "4") {
                     commands.push(Command::Rotate(-15.0));
                 }
-                if item(ui, "Rotar a la derecha", "6") {
+                if item(ui, tr("Rotar a la derecha", "Rotate right"), "6") {
                     commands.push(Command::Rotate(15.0));
                 }
-                if item(ui, "Restablecer rotación", "5") {
+                if item(ui, tr("Restablecer rotación", "Reset rotation"), "5") {
                     commands.push(Command::ResetRotation);
                 }
-                if item(ui, "Voltear horizontalmente", "F") {
+                if item(ui, tr("Voltear horizontalmente", "Flip horizontally"), "F") {
                     commands.push(Command::Flip);
                 }
-                if ui.button("Voltear verticalmente").on_hover_text("Solo la vista; el dibujo no cambia").clicked() {
+                if ui.button(tr("Voltear verticalmente", "Flip vertically")).on_hover_text(tr("Solo la vista; el dibujo no cambia", "Only the view; the drawing does not change")).clicked() {
                     commands.push(Command::FlipViewVertical);
                 }
                 ui.separator();
-                if item(ui, "Ajustes del pincel", "F5") {
+                if item(ui, tr("Ajustes del pincel", "Brush settings"), "F5") {
                     commands.push(Command::ToggleBrushWindow);
                 }
-                if item(ui, "Referencias", "F6") {
+                if item(ui, tr("Referencias", "References"), "F6") {
                     commands.push(Command::ToggleReferences);
                 }
-                if item(ui, "Navegador", "F7") {
+                if item(ui, tr("Navegador", "Navigator"), "F7") {
                     commands.push(Command::ToggleNavigator);
                 }
-                if item(ui, "Pantalla completa", "F11") {
+                if item(ui, tr("Pantalla completa", "Full screen"), "F11") {
                     commands.push(Command::Fullscreen);
                 }
             });
-            ui.menu_button("Simetría", |ui| {
+            ui.menu_button(tr("Simetría", "Symmetry"), |ui| {
                 if ui
-                    .add(egui::Button::new("Activa").selected(self.symmetry))
-                    .on_hover_text("Los trazos del pincel y del borrador se repiten en espejo")
+                    .add(egui::Button::new(tr("Activa", "On")).selected(self.symmetry))
+                    .on_hover_text(tr("Los trazos del pincel y del borrador se repiten en espejo", "Brush and eraser strokes are mirrored"))
                     .clicked()
                 {
                     commands.push(Command::ToggleSymmetry);
@@ -1909,9 +1960,9 @@ impl SharkPaintApp {
                 ui.separator();
                 let both = (self.symmetry_vertical, self.symmetry_horizontal);
                 for (axes, name, tip) in [
-                    ((true, false), "Eje vertical", "Espejo de izquierda a derecha"),
-                    ((false, true), "Eje horizontal", "Espejo de arriba abajo"),
-                    ((true, true), "Los dos ejes", "Cuatro copias de cada trazo"),
+                    ((true, false), tr("Eje vertical", "Vertical axis"), tr("Espejo de izquierda a derecha", "Mirror from left to right")),
+                    ((false, true), tr("Eje horizontal", "Horizontal axis"), tr("Espejo de arriba abajo", "Mirror from top to bottom")),
+                    ((true, true), tr("Los dos ejes", "Both axes"), tr("Cuatro copias de cada trazo", "Four copies of each stroke")),
                 ] {
                     if ui.add(egui::Button::new(name).selected(self.symmetry && both == axes)).on_hover_text(tip).clicked() {
                         (self.symmetry_vertical, self.symmetry_horizontal) = axes;
@@ -1920,44 +1971,44 @@ impl SharkPaintApp {
                 }
                 ui.separator();
                 if ui
-                    .button("Colocar ejes")
-                    .on_hover_text("Después, haz clic o arrastra sobre el lienzo para ponerlos donde quieras")
+                    .button(tr("Colocar ejes", "Place axes"))
+                    .on_hover_text(tr("Después, haz clic o arrastra sobre el lienzo para ponerlos donde quieras", "Then click or drag on the canvas to put them where you want"))
                     .clicked()
                 {
                     self.symmetry = true;
                     self.symmetry_placing = true;
-                    self.status = "Simetría: haz clic o arrastra sobre el lienzo para colocar los ejes.".into();
+                    self.status = tr("Simetría: haz clic o arrastra sobre el lienzo para colocar los ejes.", "Symmetry: click or drag on the canvas to place the axes.").into();
                 }
-                if ui.button("Centrar en el lienzo").clicked() {
+                if ui.button(tr("Centrar en el lienzo", "Centre on the canvas")).clicked() {
                     self.symmetry_center = None;
                     self.symmetry_placing = false;
                 }
             });
-            ui.menu_button("Ayuda", |ui| {
-                if ui.button("Acerca de SharkPaint…").clicked() {
+            ui.menu_button(tr("Ayuda", "Help"), |ui| {
+                if ui.button(tr("Acerca de SharkPaint…", "About SharkPaint…")).clicked() {
                     ui.close();
                     self.about_open = true;
                 }
                 ui.separator();
-                ui.label("Atajos del lienzo");
+                ui.label(tr("Atajos del lienzo", "Canvas shortcuts"));
                 ui.separator();
                 egui::Grid::new("atajos").num_columns(2).show(ui, |ui| {
                     for (keys, what) in [
-                        ("Herramientas", "Ver y cambiar en Editar → Preferencias"),
-                        ("Intro / Esc", "Aplicar / cancelar la transformación"),
-                        ("Ctrl+A / Ctrl+D", "Seleccionar todo / Deseleccionar"),
-                        ("Supr", "Borrar lo seleccionado"),
-                        ("[ / ]", "Tamaño del pincel"),
-                        ("F5", "Mostrar u ocultar los ajustes del pincel"),
-                        ("F6", "Mostrar u ocultar las referencias"),
-                        ("Alt + clic", "Tomar color del lienzo"),
-                        ("M + arrastrar", "Mover el lienzo"),
-                        ("Espacio + arrastrar", "Mover el lienzo"),
-                        ("Botón central", "Mover el lienzo"),
-                        ("Rueda del ratón", "Zoom"),
-                        ("R + arrastrar", "Rotar el lienzo"),
-                        ("F", "Voltear horizontalmente"),
-                        ("Dos dedos", "Mover, rotar y hacer zoom"),
+                        (tr("Herramientas", "Tools"), tr("Ver y cambiar en Editar → Preferencias", "See and change them in Edit → Preferences")),
+                        (tr("Intro / Esc", "Enter / Esc"), tr("Aplicar / cancelar la transformación", "Apply / cancel the transformation")),
+                        ("Ctrl+A / Ctrl+D", tr("Seleccionar todo / Deseleccionar", "Select all / Deselect")),
+                        (tr("Supr", "Del"), tr("Borrar lo seleccionado", "Erase the selection")),
+                        ("[ / ]", tr("Tamaño del pincel", "Brush size")),
+                        ("F5", tr("Mostrar u ocultar los ajustes del pincel", "Show or hide the brush settings")),
+                        ("F6", tr("Mostrar u ocultar las referencias", "Show or hide the references")),
+                        (tr("Alt + clic", "Alt + click"), tr("Tomar color del lienzo", "Pick a colour from the canvas")),
+                        (tr("M + arrastrar", "M + drag"), tr("Mover el lienzo", "Move the canvas")),
+                        (tr("Espacio + arrastrar", "Space + drag"), tr("Mover el lienzo", "Move the canvas")),
+                        (tr("Botón central", "Middle button"), tr("Mover el lienzo", "Move the canvas")),
+                        (tr("Rueda del ratón", "Mouse wheel"), "Zoom"),
+                        (tr("R + arrastrar", "R + drag"), tr("Rotar el lienzo", "Rotate the canvas")),
+                        ("F", tr("Voltear horizontalmente", "Flip horizontally")),
+                        (tr("Dos dedos", "Two fingers"), tr("Mover, rotar y hacer zoom", "Move, rotate and zoom")),
                     ] {
                         ui.label(keys);
                         ui.label(what);
@@ -1996,18 +2047,18 @@ impl SharkPaintApp {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     // A tab brings its panel back if it was folded away.
-                    if widgets::tab(ui, "Color", !self.nav_open && !self.fold_color).clicked() {
+                    if widgets::tab(ui, tr("Color", "Colour"), !self.nav_open && !self.fold_color).clicked() {
                         self.nav_open = false;
                         self.fold_color = false;
                     }
-                    let navigator = widgets::tab(ui, "Navegador", self.nav_open && !self.fold_color);
-                    if navigator.on_hover_text("Vista del lienzo completo (F7)").clicked() {
+                    let navigator = widgets::tab(ui, tr("Navegador", "Navigator"), self.nav_open && !self.fold_color);
+                    if navigator.on_hover_text(tr("Vista del lienzo completo (F7)", "View of the whole canvas (F7)")).clicked() {
                         self.nav_open = true;
                         self.fold_color = false;
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let mut open = !self.fold_color;
-                        widgets::fold_arrow(ui, &mut open, "este panel");
+                        widgets::fold_arrow(ui, &mut open, tr("este panel", "this panel"));
                         self.fold_color = !open;
                     });
                 });
@@ -2044,8 +2095,9 @@ impl SharkPaintApp {
 
     fn tool_bar(&mut self, ui: &mut egui::Ui, commands: &mut Vec<Command>) {
         ui.spacing_mut().item_spacing.y = 4.0;
-        for (slot, (tool, _, label, _)) in Tool::ALL.into_iter().enumerate() {
-            let tip = format!("{label} ({})\nClic de nuevo: ajustes", self.tool_keys[slot].name());
+        for (slot, (tool, ..)) in Tool::ALL.into_iter().enumerate() {
+            let label = tool.name();
+            let tip = trfmt!("{label} ({})\nClic de nuevo: ajustes", "{label} ({})\nClick again: settings", self.tool_keys[slot].name());
             if widgets::icon_button(ui, tool.icon(), TOOL_BUTTON, self.tool == tool).on_hover_text(tip).clicked() {
                 if self.tool == tool {
                     commands.push(Command::ToggleBrushWindow);
@@ -2055,16 +2107,16 @@ impl SharkPaintApp {
             }
         }
         ui.separator();
-        if widgets::icon_button(ui, "ajustes", TOOL_BUTTON, self.brush_window_open).on_hover_text("Ajustes del pincel (F5)").clicked() {
+        if widgets::icon_button(ui, "ajustes", TOOL_BUTTON, self.brush_window_open).on_hover_text(tr("Ajustes del pincel (F5)", "Brush settings (F5)")).clicked() {
             commands.push(Command::ToggleBrushWindow);
         }
-        if widgets::icon_button(ui, "imagen", TOOL_BUTTON, self.refs_open).on_hover_text("Referencias (F6)").clicked() {
+        if widgets::icon_button(ui, "imagen", TOOL_BUTTON, self.refs_open).on_hover_text(tr("Referencias (F6)", "References (F6)")).clicked() {
             commands.push(Command::ToggleReferences);
         }
         ui.separator();
         for (name, enabled, tip, command) in [
-            ("deshacer", self.doc.can_undo(), "Deshacer (Ctrl+Z)", Command::Undo),
-            ("rehacer", self.doc.can_redo(), "Rehacer (Ctrl+Mayús+Z)", Command::Redo),
+            ("deshacer", self.doc.can_undo(), tr("Deshacer (Ctrl+Z)", "Undo (Ctrl+Z)"), Command::Undo),
+            ("rehacer", self.doc.can_redo(), tr("Rehacer (Ctrl+Mayús+Z)", "Redo (Ctrl+Shift+Z)"), Command::Redo),
         ] {
             let button = ui.add_enabled_ui(enabled, |ui| widgets::icon_button(ui, name, TOOL_BUTTON, false)).inner;
             if button.on_hover_text(tip).on_disabled_hover_text(tip).clicked() {
@@ -2076,7 +2128,7 @@ impl SharkPaintApp {
     /// Adds an image to the reference panel, shrunk if it is very large.
     fn add_reference(&mut self, name: &str, width: usize, height: usize, rgba: Vec<u8>) {
         if width == 0 || height == 0 || rgba.len() != width * height * 4 {
-            self.status = "La imagen no se pudo leer.".into();
+            self.status = tr("La imagen no se pudo leer.", "The image could not be read.").into();
             return;
         }
         let (mut width, mut height, mut rgba) = (width as u32, height as u32, rgba);
@@ -2103,11 +2155,11 @@ impl SharkPaintApp {
         match image::open(path) {
             Ok(decoded) => {
                 let rgba = decoded.into_rgba8();
-                let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Referencia".into());
+                let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| tr("Referencia", "Reference").into());
                 let (w, h) = (rgba.width() as usize, rgba.height() as usize);
                 self.add_reference(&name, w, h, rgba.into_raw());
             }
-            Err(e) => self.status = format!("No se pudo abrir {}: {e}", path.display()),
+            Err(e) => self.status = trfmt!("No se pudo abrir {}: {e}", "Could not open {}: {e}", path.display()),
         }
     }
 
@@ -2180,7 +2232,7 @@ impl SharkPaintApp {
             if ui.add(slider).on_hover_text("Zoom").changed() {
                 self.view.zoom_about(viewport.center(), zoom / self.view.zoom, viewport, doc_size);
             }
-            if ui.small_button("Ajustar").on_hover_text("Ver el lienzo completo").clicked() {
+            if ui.small_button(tr("Ajustar", "Fit")).on_hover_text(tr("Ver el lienzo completo", "See the whole canvas")).clicked() {
                 commands.push(Command::Fit);
             }
         });
@@ -2193,10 +2245,10 @@ impl SharkPaintApp {
             }
             let before = degrees;
             let slider = Deslizador::new(&mut degrees, -180.0..=180.0).fixed_decimals(0).suffix("°");
-            if ui.add(slider).on_hover_text("Rotación").changed() {
+            if ui.add(slider).on_hover_text(tr("Rotación", "Rotation")).changed() {
                 self.view.rotate_about(viewport.center(), (degrees - before).to_radians(), viewport, doc_size);
             }
-            if ui.small_button("Recto").on_hover_text("Quitar la rotación").clicked() {
+            if ui.small_button(tr("Recto", "Straight")).on_hover_text(tr("Quitar la rotación", "Remove the rotation")).clicked() {
                 commands.push(Command::ResetRotation);
             }
         });
@@ -2207,7 +2259,7 @@ impl SharkPaintApp {
         let mut add_files = false;
         let mut paste = false;
         let mut remove = false;
-        let shown = widgets::window("Referencias")
+        let shown = widgets::window(tr("Referencias", "References"))
             .open(&mut open)
             .default_size([340.0, 380.0])
             .min_size([220.0, 200.0])
@@ -2216,17 +2268,17 @@ impl SharkPaintApp {
                 let count = self.doc.references().len();
                 self.ref_index = self.ref_index.min(count.saturating_sub(1));
                 ui.horizontal(|ui| {
-                    add_files = ui.button("Añadir…").clicked();
-                    paste = ui.button("Pegar").on_hover_text("Añade la imagen del portapapeles").clicked();
-                    remove = ui.add_enabled(count > 0, egui::Button::new("Quitar")).clicked();
+                    add_files = ui.button(tr("Añadir…", "Add…")).clicked();
+                    paste = ui.button(tr("Pegar", "Paste")).on_hover_text(tr("Añade la imagen del portapapeles", "Adds the image on the clipboard")).clicked();
+                    remove = ui.add_enabled(count > 0, egui::Button::new(tr("Quitar", "Remove"))).clicked();
                     if count > 1 {
                         ui.separator();
-                        if widgets::icon_button(ui, "anterior", SMALL_BUTTON, false).on_hover_text("Imagen anterior").clicked() {
+                        if widgets::icon_button(ui, "anterior", SMALL_BUTTON, false).on_hover_text(tr("Imagen anterior", "Previous image")).clicked() {
                             self.ref_index = (self.ref_index + count - 1) % count;
                             self.ref_view = (Vec2::ZERO, 1.0);
                         }
                         ui.label(format!("{} / {count}", self.ref_index + 1));
-                        if widgets::icon_button(ui, "siguiente", SMALL_BUTTON, false).on_hover_text("Imagen siguiente").clicked() {
+                        if widgets::icon_button(ui, "siguiente", SMALL_BUTTON, false).on_hover_text(tr("Imagen siguiente", "Next image")).clicked() {
                             self.ref_index = (self.ref_index + 1) % count;
                             self.ref_view = (Vec2::ZERO, 1.0);
                         }
@@ -2234,9 +2286,9 @@ impl SharkPaintApp {
                 });
                 let Some(reference) = self.doc.references().get(self.ref_index).cloned() else {
                     ui.add_space(8.0);
-                    ui.label("Añade imágenes de consulta: se quedan aquí, fuera del lienzo y de las capas.");
-                    ui.label("Se guardan con el proyecto y nunca se incluyen al exportar.");
-                    ui.label("También puedes soltar un archivo sobre esta ventana.");
+                    ui.label(tr("Añade imágenes de consulta: se quedan aquí, fuera del lienzo y de las capas.", "Add images to look at: they stay here, outside the canvas and the layers."));
+                    ui.label(tr("Se guardan con el proyecto y nunca se incluyen al exportar.", "They are saved with the project and never included when exporting."));
+                    ui.label(tr("También puedes soltar un archivo sobre esta ventana.", "You can also drop a file on this window."));
                     ui.allocate_space(ui.available_size());
                     return;
                 };
@@ -2255,13 +2307,13 @@ impl SharkPaintApp {
                         // What is in the middle of the window stays there.
                         view.0 *= view.1 / old;
                     };
-                    if widgets::icon_button(ui, "alejar", SMALL_BUTTON, false).on_hover_text("Alejar").clicked() {
+                    if widgets::icon_button(ui, "alejar", SMALL_BUTTON, false).on_hover_text(tr("Alejar", "Zoom out")).clicked() {
                         zoom_by(1.0 / 1.25, &mut self.ref_view);
                     }
-                    if widgets::icon_button(ui, "acercar", SMALL_BUTTON, false).on_hover_text("Acercar").clicked() {
+                    if widgets::icon_button(ui, "acercar", SMALL_BUTTON, false).on_hover_text(tr("Acercar", "Zoom in")).clicked() {
                         zoom_by(1.25, &mut self.ref_view);
                     }
-                    if ui.button("Ajustar").on_hover_text("Ver la imagen entera (también con doble clic)").clicked() {
+                    if ui.button(tr("Ajustar", "Fit")).on_hover_text(tr("Ver la imagen entera (también con doble clic)", "See the whole image (also with a double click)")).clicked() {
                         self.ref_view = (Vec2::ZERO, 1.0);
                     }
                     ui.weak(format!("{:.0} %", self.ref_view.1 * 100.0));
@@ -2309,8 +2361,8 @@ impl SharkPaintApp {
         self.refs_open = open;
         if add_files {
             let picked = rfd::FileDialog::new()
-                .set_title("Añadir referencias")
-                .add_filter("Imágenes", &["png", "jpg", "jpeg", "webp", "bmp", "gif"])
+                .set_title(tr("Añadir referencias", "Add references"))
+                .add_filter(tr("Imágenes", "Images"), &["png", "jpg", "jpeg", "webp", "bmp", "gif"])
                 .pick_files();
             for path in picked.unwrap_or_default() {
                 self.add_reference_file(&path);
@@ -2318,8 +2370,8 @@ impl SharkPaintApp {
         }
         if paste {
             match arboard::Clipboard::new().and_then(|mut clipboard| clipboard.get_image()) {
-                Ok(image) => self.add_reference("Referencia pegada", image.width, image.height, image.bytes.into_owned()),
-                Err(_) => self.status = "No hay ninguna imagen en el portapapeles.".into(),
+                Ok(image) => self.add_reference(tr("Referencia pegada", "Pasted reference"), image.width, image.height, image.bytes.into_owned()),
+                Err(_) => self.status = tr("No hay ninguna imagen en el portapapeles.", "There is no image on the clipboard.").into(),
             }
         }
         if remove {
@@ -2370,10 +2422,10 @@ impl SharkPaintApp {
         ui.add_space(2.0);
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = Vec2::splat(3.0);
-            ui.label("Paleta");
+            ui.label(tr("Paleta", "Palette"));
             let mut remove = None;
             for (i, color) in self.palette.clone().into_iter().enumerate() {
-                let response = swatch(ui, color, "Clic: usar · Clic derecho: quitar");
+                let response = swatch(ui, color, tr("Clic: usar · Clic derecho: quitar", "Click: use · Right click: remove"));
                 if response.clicked() {
                     self.color = color;
                 }
@@ -2384,7 +2436,7 @@ impl SharkPaintApp {
             if let Some(i) = remove {
                 self.palette.remove(i);
             }
-            if widgets::icon_button(ui, "mas", Vec2::splat(20.0), false).on_hover_text("Guardar el color actual en la paleta").clicked()
+            if widgets::icon_button(ui, "mas", Vec2::splat(20.0), false).on_hover_text(tr("Guardar el color actual en la paleta", "Save the current colour to the palette")).clicked()
                 && !self.palette.contains(&self.color)
             {
                 self.palette.push(self.color);
@@ -2393,9 +2445,9 @@ impl SharkPaintApp {
         if !self.recent.is_empty() {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::splat(3.0);
-                ui.label("Recientes");
+                ui.label(tr("Recientes", "Recent"));
                 for color in self.recent.clone() {
-                    if swatch(ui, color, "Clic: usar").clicked() {
+                    if swatch(ui, color, tr("Clic: usar", "Click: use")).clicked() {
                         self.color = color;
                     }
                 }
@@ -2405,20 +2457,20 @@ impl SharkPaintApp {
 
     fn transform_panel(&mut self, ui: &mut egui::Ui) {
         let Some(xform) = &mut self.xform else {
-            ui.label("La capa activa está vacía u oculta: no hay nada que transformar.");
+            ui.label(tr("La capa activa está vacía u oculta: no hay nada que transformar.", "The active layer is empty or hidden: there is nothing to transform."));
             return;
         };
         let mut t = xform.transform;
         let (mut width, mut height) = (t.scale.0 * 100.0, t.scale.1 * 100.0);
         let mut degrees = t.rotation.to_degrees();
         egui::Grid::new("transformar").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
-            ui.label("Ancho");
+            ui.label(tr("Ancho", "Width"));
             widgets::number(ui, egui::DragValue::new(&mut width).range(1.0..=2000.0).speed(0.5).fixed_decimals(0).suffix(" %"));
             ui.end_row();
-            ui.label("Alto");
+            ui.label(tr("Alto", "Height"));
             widgets::number(ui, egui::DragValue::new(&mut height).range(1.0..=2000.0).speed(0.5).fixed_decimals(0).suffix(" %"));
             ui.end_row();
-            ui.label("Rotación");
+            ui.label(tr("Rotación", "Rotation"));
             widgets::number(ui, egui::DragValue::new(&mut degrees).speed(0.5).fixed_decimals(1).suffix("°"));
             ui.end_row();
         });
@@ -2427,15 +2479,15 @@ impl SharkPaintApp {
         let mut apply = false;
         let mut cancel = false;
         ui.horizontal(|ui| {
-            apply = widgets::button(ui, "Aplicar", ButtonKind::Primary, true).on_hover_text("Intro").clicked();
-            cancel = widgets::button(ui, "Cancelar", ButtonKind::Plain, true).on_hover_text("Esc").clicked();
-            if ui.button("Restablecer").clicked() {
+            apply = widgets::button(ui, tr("Aplicar", "Apply"), ButtonKind::Primary, true).on_hover_text(tr("Intro", "Enter")).clicked();
+            cancel = widgets::button(ui, tr("Cancelar", "Cancel"), ButtonKind::Plain, true).on_hover_text("Esc").clicked();
+            if ui.button(tr("Restablecer", "Reset")).clicked() {
                 t = LayerTransform::IDENTITY;
             }
         });
         ui.add_space(4.0);
-        ui.label("Esquinas: cambiar tamaño (Mayús: sin mantener proporción).");
-        ui.label("Dentro de la caja: mover. Fuera: rotar (Mayús: de 15° en 15°).");
+        ui.label(tr("Esquinas: cambiar tamaño (Mayús: sin mantener proporción).", "Corners: resize (Shift: without keeping the proportions)."));
+        ui.label(tr("Dentro de la caja: mover. Fuera: rotar (Mayús: de 15° en 15°).", "Inside the box: move. Outside: rotate (Shift: in steps of 15°)."));
         if t != xform.transform {
             xform.transform = t;
             self.doc.set_transform(t);
@@ -2492,7 +2544,7 @@ impl SharkPaintApp {
     /// each brush shows a sample stroke.
     fn brush_library(&mut self, ui: &mut egui::Ui) {
         let width = ui.available_width();
-        ui.add(egui::TextEdit::singleline(&mut self.brush_search).hint_text("Buscar pincel").desired_width(width));
+        ui.add(egui::TextEdit::singleline(&mut self.brush_search).hint_text(tr("Buscar pincel", "Search brushes")).desired_width(width));
         let mut categories: Vec<String> = Vec::new();
         for brush in &self.library.brushes {
             if !categories.contains(&brush.category) {
@@ -2503,27 +2555,27 @@ impl SharkPaintApp {
             self.brush_category.clear();
         }
         ui.horizontal(|ui| {
-            let shown = if self.brush_category.is_empty() { "Todos los pinceles" } else { self.brush_category.as_str() };
+            let shown = if self.brush_category.is_empty() { tr("Todos los pinceles", "All brushes") } else { self.brush_category.as_str() };
             egui::ComboBox::from_id_salt("categoria_pinceles").selected_text(shown).width(width - 44.0).show_ui(ui, |ui| {
-                ui.selectable_value(&mut self.brush_category, String::new(), "Todos los pinceles");
+                ui.selectable_value(&mut self.brush_category, String::new(), tr("Todos los pinceles", "All brushes"));
                 for category in &categories {
                     ui.selectable_value(&mut self.brush_category, category.clone(), category);
                 }
             });
             let more = widgets::more_button(ui)
-                .on_hover_text("Importar pinceles .abr (también arrastrando el archivo a la ventana)\no volver a los pinceles iniciales");
+                .on_hover_text(tr("Importar pinceles .abr (también arrastrando el archivo a la ventana)\no volver a los pinceles iniciales", "Import .abr brushes (also by dragging the file onto the window)\nor go back to the initial brushes"));
             egui::Popup::menu(&more).show(|ui| {
-                if ui.button("Importar pinceles .abr…").clicked() {
+                if ui.button(tr("Importar pinceles .abr…", "Import .abr brushes…")).clicked() {
                     ui.close();
                     if let Some(path) = rfd::FileDialog::new()
-                        .set_title("Importar pinceles .abr")
-                        .add_filter("Pinceles .abr", &["abr"])
+                        .set_title(tr("Importar pinceles .abr", "Import .abr brushes"))
+                        .add_filter(tr("Pinceles .abr", ".abr brushes"), &["abr"])
                         .pick_file()
                     {
                         self.import_abr(&path);
                     }
                 }
-                if ui.button("Restaurar los pinceles iniciales").clicked() {
+                if ui.button(tr("Restaurar los pinceles iniciales", "Restore the initial brushes")).clicked() {
                     ui.close();
                     self.library.brushes = self.library.default_brushes();
                     self.brush_index = self.library.brushes.iter().position(|b| b.settings == self.brush);
@@ -2609,7 +2661,7 @@ impl SharkPaintApp {
             },
         );
         if listed.is_empty() {
-            ui.weak("Ningún pincel coincide.");
+            ui.weak(tr("Ningún pincel coincide.", "No brush matches."));
         }
     }
 
@@ -2617,29 +2669,29 @@ impl SharkPaintApp {
     fn brush_storage(&mut self, ui: &mut egui::Ui) {
         if let Some(i) = self.brush_source.filter(|&i| i < self.library.brushes.len()) {
             egui::Grid::new("pincel_guardado").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
-                ui.label("Nombre");
+                ui.label(tr("Nombre", "Name"));
                 ui.add(egui::TextEdit::singleline(&mut self.library.brushes[i].name).desired_width(150.0));
                 ui.end_row();
-                ui.label("Grupo");
+                ui.label(tr("Grupo", "Group"));
                 ui.add(egui::TextEdit::singleline(&mut self.library.brushes[i].category).desired_width(150.0))
-                    .on_hover_text("Los pinceles con el mismo grupo se listan juntos");
+                    .on_hover_text(tr("Los pinceles con el mismo grupo se listan juntos", "Brushes with the same group are listed together"));
                 ui.end_row();
             });
         }
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
-            if ui.small_button("Guardar nuevo").on_hover_text("Añade los ajustes actuales como un pincel nuevo").clicked() {
-                let name = format!("Pincel {}", self.library.brushes.len() + 1);
-                self.library.brushes.push(Brush { name, category: OWN_CATEGORY.to_owned(), settings: self.brush.clone() });
+            if ui.small_button(tr("Guardar nuevo", "Save as new")).on_hover_text(tr("Añade los ajustes actuales como un pincel nuevo", "Adds the current settings as a new brush")).clicked() {
+                let name = trfmt!("Pincel {}", "Brush {}", self.library.brushes.len() + 1);
+                self.library.brushes.push(Brush { name, category: own_category().to_owned(), settings: self.brush.clone() });
                 self.brush_index = Some(self.library.brushes.len() - 1);
                 self.brush_source = self.brush_index;
             }
             let stored = self.brush_index.filter(|&i| i < self.library.brushes.len());
             // The settings on screen have drifted from the brush they came from.
             let source = self.brush_source.filter(|&i| i < self.library.brushes.len());
-            let update = egui::Button::new("Actualizar").small();
+            let update = egui::Button::new(tr("Actualizar", "Update")).small();
             if ui.add_enabled(source.is_some() && stored.is_none(), update)
-                .on_hover_text("Guarda los cambios en el pincel elegido")
+                .on_hover_text(tr("Guarda los cambios en el pincel elegido", "Saves the changes to the chosen brush"))
                 .clicked()
             {
                 if let Some(i) = source {
@@ -2647,7 +2699,7 @@ impl SharkPaintApp {
                     self.brush_index = Some(i);
                 }
             }
-            let delete = egui::Button::new("Eliminar").small();
+            let delete = egui::Button::new(tr("Eliminar", "Delete")).small();
             if ui.add_enabled(source.is_some() && self.library.brushes.len() > 1, delete).clicked() {
                 if let Some(i) = source {
                     self.library.brushes.remove(i);
@@ -2683,47 +2735,47 @@ impl SharkPaintApp {
         let mut import = false;
         let b = self.active_brush();
         egui::Grid::new("punta").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
-            ui.label("Forma");
+            ui.label(tr("Forma", "Shape"));
             ui.horizontal(|ui| {
                 let current = match &b.tip {
-                    BrushTip::Round => "Redonda".to_owned(),
-                    BrushTip::Image(tip) => tip.name.clone(),
+                    BrushTip::Round => tr("Redonda", "Round").to_owned(),
+                    BrushTip::Image(tip) => tip.display_name().to_owned(),
                 };
                 egui::ComboBox::from_id_salt("forma_punta").selected_text(current).width(120.0).show_ui(ui, |ui| {
-                    if ui.selectable_label(b.tip == BrushTip::Round, "Redonda").clicked() {
+                    if ui.selectable_label(b.tip == BrushTip::Round, tr("Redonda", "Round")).clicked() {
                         b.tip = BrushTip::Round;
                     }
                     for tip in &tips {
                         let this = BrushTip::Image(tip.clone());
-                        if ui.selectable_label(b.tip == this, &tip.name).clicked() {
+                        if ui.selectable_label(b.tip == this, tip.display_name()).clicked() {
                             b.tip = this;
                         }
                     }
                 });
-                import = ui.small_button("Importar…").on_hover_text(
-                    "Usa una imagen como punta: lo oscuro pinta.\nSi la imagen tiene transparencia, pinta lo opaco.",
+                import = ui.small_button(tr("Importar…", "Import…")).on_hover_text(
+                    tr("Usa una imagen como punta: lo oscuro pinta.\nSi la imagen tiene transparencia, pinta lo opaco.", "Uses an image as the tip: what is dark paints.\nIf the image has transparency, what is opaque paints."),
                 ).clicked();
             });
             ui.end_row();
         });
-        ui.add(Deslizador::new(&mut b.angle, -180.0..=180.0).label("Ángulo").fixed_decimals(0).suffix("°"));
-        ui.add(Deslizador::new(&mut b.roundness, 0.05..=1.0).label("Redondez").custom_formatter(percent));
-        ui.add(Deslizador::new(&mut b.angle_jitter, 0.0..=1.0).label("Giro al azar").custom_formatter(percent));
-        ui.add(Deslizador::new(&mut b.scatter, 0.0..=3.0).label("Dispersión").custom_formatter(percent));
-        ui.add(Deslizador::new(&mut b.size_jitter, 0.0..=1.0).label("Tamaño al azar").custom_formatter(percent));
-        widgets::switch_row(ui, &mut b.follow_direction, "Girar con la dirección del trazo");
+        ui.add(Deslizador::new(&mut b.angle, -180.0..=180.0).label(tr("Ángulo", "Angle")).fixed_decimals(0).suffix("°"));
+        ui.add(Deslizador::new(&mut b.roundness, 0.05..=1.0).label(tr("Redondez", "Roundness")).custom_formatter(percent));
+        ui.add(Deslizador::new(&mut b.angle_jitter, 0.0..=1.0).label(tr("Giro al azar", "Random rotation")).custom_formatter(percent));
+        ui.add(Deslizador::new(&mut b.scatter, 0.0..=3.0).label(tr("Dispersión", "Scatter")).custom_formatter(percent));
+        ui.add(Deslizador::new(&mut b.size_jitter, 0.0..=1.0).label(tr("Tamaño al azar", "Random size")).custom_formatter(percent));
+        widgets::switch_row(ui, &mut b.follow_direction, tr("Girar con la dirección del trazo", "Turn with the direction of the stroke"));
         if import {
             let picked = rfd::FileDialog::new()
-                .set_title("Importar punta")
-                .add_filter("Imágenes", &["png", "jpg", "jpeg", "webp", "bmp", "gif"])
+                .set_title(tr("Importar punta", "Import tip"))
+                .add_filter(tr("Imágenes", "Images"), &["png", "jpg", "jpeg", "webp", "bmp", "gif"])
                 .pick_file();
             if let Some(path) = picked {
                 match self.library.import_tip(&path) {
                     Ok(tip) => {
-                        self.status = format!("Punta «{}» importada.", tip.name);
+                        self.status = trfmt!("Punta «{}» importada.", "Tip “{}” imported.", tip.name);
                         self.active_brush().tip = BrushTip::Image(tip);
                     }
-                    Err(e) => self.status = format!("No se pudo importar la punta: {e}"),
+                    Err(e) => self.status = trfmt!("No se pudo importar la punta: {e}", "Could not import the tip: {e}"),
                 }
             }
         }
@@ -2735,14 +2787,14 @@ impl SharkPaintApp {
         let papers = self.library.papers.clone();
         let b = self.active_brush();
         egui::Grid::new("papel").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
-            ui.label("Papel");
-            let current = b.paper.as_ref().map_or("Ninguno".to_owned(), |p| p.name.clone());
+            ui.label(tr("Papel", "Paper"));
+            let current = b.paper.as_ref().map_or(tr("Ninguno", "None").to_owned(), |p| p.display_name().to_owned());
             egui::ComboBox::from_id_salt("papel_pincel").selected_text(current).width(150.0).show_ui(ui, |ui| {
-                if ui.selectable_label(b.paper.is_none(), "Ninguno").clicked() {
+                if ui.selectable_label(b.paper.is_none(), tr("Ninguno", "None")).clicked() {
                     b.paper = None;
                 }
                 for paper in &papers {
-                    if ui.selectable_label(b.paper.as_ref() == Some(paper), &paper.name).clicked() {
+                    if ui.selectable_label(b.paper.as_ref() == Some(paper), paper.display_name()).clicked() {
                         b.paper = Some(paper.clone());
                     }
                 }
@@ -2750,12 +2802,12 @@ impl SharkPaintApp {
             ui.end_row();
         });
         let has_paper = b.paper.is_some();
-        ui.add_enabled(has_paper, Deslizador::new(&mut b.grain, 0.0..=1.0).label("Intensidad").custom_formatter(percent));
+        ui.add_enabled(has_paper, Deslizador::new(&mut b.grain, 0.0..=1.0).label(tr("Intensidad", "Strength")).custom_formatter(percent));
         ui.add_enabled(
             has_paper,
-            Deslizador::new(&mut b.grain_scale, 0.25..=6.0).label("Tamaño del grano").logarithmic(true).custom_formatter(percent),
+            Deslizador::new(&mut b.grain_scale, 0.25..=6.0).label(tr("Tamaño del grano", "Grain size")).logarithmic(true).custom_formatter(percent),
         );
-        ui.label("Con poca presión el trazo solo toca los relieves del papel; con más, lo cubre.");
+        ui.label(tr("Con poca presión el trazo solo toca los relieves del papel; con más, lo cubre.", "With light pressure the stroke only touches the raised parts of the paper; with more, it covers it."));
     }
 
     /// Loads the chosen typeface if it is not the one in hand. One that is not
@@ -2809,7 +2861,7 @@ impl SharkPaintApp {
             TextPreview { key: key.clone(), width, height, rgba, texture }
         });
         if self.text_preview.is_none() && !self.text_content.trim().is_empty() && self.text_anchor.is_some() {
-            self.status = "El texto es demasiado grande para dibujarlo; reduce el tamaño.".into();
+            self.status = tr("El texto es demasiado grande para dibujarlo; reduce el tamaño.", "The text is too large to draw; make it smaller.").into();
         }
     }
 
@@ -2892,7 +2944,7 @@ impl SharkPaintApp {
         self.text_new = false;
         self.text_applied = Some(spec);
         self.active_group = None;
-        self.status = "Texto colocado en una capa de texto: puedes seguir cambiándolo con esta herramienta.".into();
+        self.status = tr("Texto colocado en una capa de texto: puedes seguir cambiándolo con esta herramienta.", "Text placed on a text layer: you can keep changing it with this tool.").into();
     }
 
     /// What to write, in which typeface and how tall.
@@ -2901,28 +2953,28 @@ impl SharkPaintApp {
         let editing = self.editing_text();
         ui.horizontal(|ui| {
             if editing.is_some() {
-                widgets::title(ui, "Editando la capa de texto");
-                if ui.small_button("Nuevo texto").on_hover_text("Deja esta capa como está y empieza otro texto").clicked() {
+                widgets::title(ui, tr("Editando la capa de texto", "Editing the text layer"));
+                if ui.small_button(tr("Nuevo texto", "New text")).on_hover_text(tr("Deja esta capa como está y empieza otro texto", "Leaves this layer as it is and starts another text")).clicked() {
                     self.text_new = true;
                     self.text_content.clear();
                     self.text_anchor = None;
                 }
             } else {
-                widgets::title(ui, "Texto nuevo");
-                if self.doc.active_is_text() && ui.small_button("Editar la capa").on_hover_text("Vuelve al texto de la capa activa").clicked() {
+                widgets::title(ui, tr("Texto nuevo", "New text"));
+                if self.doc.active_is_text() && ui.small_button(tr("Editar la capa", "Edit the layer")).on_hover_text(tr("Vuelve al texto de la capa activa", "Goes back to the text of the active layer")).clicked() {
                     self.text_new = false;
                 }
             }
         });
         ui.add(
             egui::TextEdit::multiline(&mut self.text_content)
-                .hint_text("Escribe aquí el texto")
+                .hint_text(tr("Escribe aquí el texto", "Write the text here"))
                 .desired_rows(3)
                 .desired_width(f32::INFINITY),
         );
         let installed = self.text_fonts.iter().any(|font| font.name == self.text_font_name);
         egui::Grid::new("texto").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
-            ui.label("Fuente");
+            ui.label(tr("Fuente", "Font"));
             egui::ComboBox::from_id_salt("fuente_texto")
                 .selected_text(self.text_font_name.as_str())
                 .width(170.0)
@@ -2934,41 +2986,41 @@ impl SharkPaintApp {
                 });
             ui.end_row();
         });
-        ui.add(Deslizador::new(&mut self.text_size, 8.0..=1000.0).label("Tamaño").logarithmic(true).fixed_decimals(0).suffix(" px"));
+        ui.add(Deslizador::new(&mut self.text_size, 8.0..=1000.0).label(tr("Tamaño", "Size")).logarithmic(true).fixed_decimals(0).suffix(" px"));
         if self.text_font_scan.is_some() {
-            ui.weak("Buscando las fuentes instaladas…");
+            ui.weak(tr("Buscando las fuentes instaladas…", "Looking for the installed fonts…"));
         } else if !installed {
-            ui.weak("Esa fuente no está instalada en este equipo: al cambiar el texto se dibujará con la fuente incluida.");
+            ui.weak(tr("Esa fuente no está instalada en este equipo: al cambiar el texto se dibujará con la fuente incluida.", "That font is not installed on this computer: when the text changes it will be drawn with the bundled font."));
         }
         if let Some(index) = editing {
             ui.horizontal(|ui| {
                 if ui
-                    .button("Convertir en imagen")
-                    .on_hover_text("La capa deja de ser texto: se podrá pintar sobre ella y transformarla,\npero ya no reescribirla")
+                    .button(tr("Convertir en imagen", "Convert to image"))
+                    .on_hover_text(tr("La capa deja de ser texto: se podrá pintar sobre ella y transformarla,\npero ya no reescribirla", "The layer stops being text: it can be painted on and transformed,\nbut no longer rewritten"))
                     .clicked()
                 {
                     self.doc.rasterize_text(index);
                     self.text_anchor = None;
-                    self.status = "La capa de texto es ahora una imagen.".into();
+                    self.status = tr("La capa de texto es ahora una imagen.", "The text layer is now an image.").into();
                 }
             });
-            ui.label("Cambia el texto, la fuente, el tamaño o el color y la capa se actualiza. Arrastra sobre el lienzo para moverla.");
+            ui.label(tr("Cambia el texto, la fuente, el tamaño o el color y la capa se actualiza. Arrastra sobre el lienzo para moverla.", "Change the text, the font, the size or the colour and the layer updates. Drag on the canvas to move it."));
         } else {
             let ready = self.text_anchor.is_some() && !self.text_content.trim().is_empty();
             ui.horizontal(|ui| {
-                if widgets::button(ui, "Colocar texto", ButtonKind::Primary, ready).on_hover_text("Ctrl+Intro").clicked() {
+                if widgets::button(ui, tr("Colocar texto", "Place text"), ButtonKind::Primary, ready).on_hover_text(tr("Ctrl+Intro", "Ctrl+Enter")).clicked() {
                     self.place_text(ui.ctx());
                 }
-                if ui.add_enabled(self.text_anchor.is_some(), egui::Button::new("Cancelar")).on_hover_text("Esc").clicked() {
+                if ui.add_enabled(self.text_anchor.is_some(), egui::Button::new(tr("Cancelar", "Cancel"))).on_hover_text("Esc").clicked() {
                     self.text_anchor = None;
                 }
             });
             ui.label(if self.text_anchor.is_some() {
-                "Arrastra sobre el lienzo para moverlo. Se escribe con el color elegido."
+                tr("Arrastra sobre el lienzo para moverlo. Se escribe con el color elegido.", "Drag on the canvas to move it. It is written in the chosen colour.")
             } else {
-                "Haz clic en el lienzo donde quieras el texto."
+                tr("Haz clic en el lienzo donde quieras el texto.", "Click on the canvas where you want the text.")
             });
-            ui.label("Queda en una capa de texto, que podrás reescribir cuando quieras.");
+            ui.label(tr("Queda en una capa de texto, que podrás reescribir cuando quieras.", "It stays on a text layer, which you can rewrite whenever you want."));
             // Shortcuts work while typing too.
             let (place, cancel) = ui.input(|i| (i.modifiers.command && i.key_pressed(Key::Enter), i.key_pressed(Key::Escape)));
             if place && ready {
@@ -2983,14 +3035,14 @@ impl SharkPaintApp {
     fn mix_settings(&mut self, ui: &mut egui::Ui) {
         let percent = |v: f64, _: std::ops::RangeInclusive<usize>| format!("{:.0} %", v * 100.0);
         let b = self.active_brush();
-        ui.add(Deslizador::new(&mut b.mix, 0.0..=1.0).label("Mezcla").custom_formatter(percent))
-            .on_hover_text("0 %: pinta solo con su color.\n100 %: no añade color, solo mueve el que ya hay.");
-        ui.add_enabled(b.mix > 0.0, Deslizador::new(&mut b.drag, 0.0..=1.0).label("Arrastre").custom_formatter(percent))
-            .on_hover_text("Cuánto tiempo conserva el pincel el color que recoge");
+        ui.add(Deslizador::new(&mut b.mix, 0.0..=1.0).label(tr("Mezcla", "Mixing")).custom_formatter(percent))
+            .on_hover_text(tr("0 %: pinta solo con su color.\n100 %: no añade color, solo mueve el que ya hay.", "0 %: paints with its own colour only.\n100 %: adds no colour, it only moves what is already there."));
+        ui.add_enabled(b.mix > 0.0, Deslizador::new(&mut b.drag, 0.0..=1.0).label(tr("Arrastre", "Drag")).custom_formatter(percent))
+            .on_hover_text(tr("Cuánto tiempo conserva el pincel el color que recoge", "How long the brush keeps the colour it picks up"));
         if b.mix > 0.0 {
-            ui.label("Al mezclar, el pincel pinta directamente: la opacidad no se aplica; usa el flujo.");
+            ui.label(tr("Al mezclar, el pincel pinta directamente: la opacidad no se aplica; usa el flujo.", "When mixing, the brush paints directly: opacity does not apply; use the flow."));
         } else {
-            ui.label("Sube la mezcla para que el pincel recoja el color del lienzo y lo arrastre.");
+            ui.label(tr("Sube la mezcla para que el pincel recoja el color del lienzo y lo arrastre.", "Raise the mixing so the brush picks up the colour of the canvas and drags it."));
         }
     }
 
@@ -3000,18 +3052,18 @@ impl SharkPaintApp {
             Tool::Pincel | Tool::Borrador | Tool::Difuminar => {}
             Tool::Relleno => {
                 ui.set_width(248.0);
-                ui.add(Deslizador::new(&mut self.fill_tolerance, 0.0..=1.0).label("Tolerancia").custom_formatter(percent));
+                ui.add(Deslizador::new(&mut self.fill_tolerance, 0.0..=1.0).label(tr("Tolerancia", "Tolerance")).custom_formatter(percent));
                 self.fill_source = self.source_picker(ui, self.fill_source);
-                ui.label("Rellena la capa activa con el color elegido.");
+                ui.label(tr("Rellena la capa activa con el color elegido.", "Fills the active layer with the chosen colour."));
                 return;
             }
             Tool::Cuentagotas => {
-                ui.label("Haz clic o arrastra sobre el lienzo para tomar un color.");
-                ui.label("Con cualquier otra herramienta: Alt + clic.");
+                ui.label(tr("Haz clic o arrastra sobre el lienzo para tomar un color.", "Click or drag on the canvas to pick a colour."));
+                ui.label(tr("Con cualquier otra herramienta: Alt + clic.", "With any other tool: Alt + click."));
                 return;
             }
             Tool::Mover => {
-                ui.label("Arrastra sobre el lienzo para mover el contenido de la capa activa.");
+                ui.label(tr("Arrastra sobre el lienzo para mover el contenido de la capa activa.", "Drag on the canvas to move the contents of the active layer."));
                 return;
             }
             Tool::Transformar => {
@@ -3023,13 +3075,13 @@ impl SharkPaintApp {
                 ui.horizontal_wrapped(|ui| {
                     for shape in Figure::ALL {
                         let name = match shape {
-                            Figure::Line => "Línea",
-                            Figure::Rectangle => "Rectángulo",
-                            Figure::Ellipse => "Elipse",
-                            Figure::Star => "Estrella",
-                            Figure::Heart => "Corazón",
-                            Figure::Arrow => "Flecha",
-                            Figure::DoubleArrow => "Flecha doble",
+                            Figure::Line => tr("Línea", "Line"),
+                            Figure::Rectangle => tr("Rectángulo", "Rectangle"),
+                            Figure::Ellipse => tr("Elipse", "Ellipse"),
+                            Figure::Star => tr("Estrella", "Star"),
+                            Figure::Heart => tr("Corazón", "Heart"),
+                            Figure::Arrow => tr("Flecha", "Arrow"),
+                            Figure::DoubleArrow => tr("Flecha doble", "Double arrow"),
                             Figure::Cross => "X",
                         };
                         ui.selectable_value(&mut self.shape_kind, shape, name);
@@ -3037,17 +3089,17 @@ impl SharkPaintApp {
                 });
                 ui.add_space(4.0);
                 ui.add_enabled_ui(self.shape_kind.can_fill(), |ui| {
-                    widgets::switch_row(ui, &mut self.shape_filled, "Rellena").on_hover_text("Desmarcado, dibuja solo el contorno");
+                    widgets::switch_row(ui, &mut self.shape_filled, tr("Rellena", "Filled")).on_hover_text(tr("Desmarcado, dibuja solo el contorno", "Switched off, it draws only the outline"));
                 });
                 // Lines, outlines and the shaft of an arrow have a thickness.
                 let has_width = !self.shape_kind.can_fill() || !self.shape_filled;
                 ui.add_enabled(
                     has_width,
-                    Deslizador::new(&mut self.shape_width, 1.0..=200.0).label("Grosor").logarithmic(true).fixed_decimals(0).suffix(" px"),
+                    Deslizador::new(&mut self.shape_width, 1.0..=200.0).label(tr("Grosor", "Thickness")).logarithmic(true).fixed_decimals(0).suffix(" px"),
                 );
-                ui.add(Deslizador::new(&mut self.shape_opacity, 0.01..=1.0).label("Opacidad").custom_formatter(percent));
-                ui.label("Arrastra sobre el lienzo para dibujar con el color elegido.");
-                ui.label("Mayús: proporciones iguales; líneas y flechas a 45°.");
+                ui.add(Deslizador::new(&mut self.shape_opacity, 0.01..=1.0).label(tr("Opacidad", "Opacity")).custom_formatter(percent));
+                ui.label(tr("Arrastra sobre el lienzo para dibujar con el color elegido.", "Drag on the canvas to draw with the chosen colour."));
+                ui.label(tr("Mayús: proporciones iguales; líneas y flechas a 45°.", "Shift: equal proportions; lines and arrows at 45°."));
                 return;
             }
             Tool::Texto => {
@@ -3057,42 +3109,42 @@ impl SharkPaintApp {
             Tool::Seleccion => {
                 ui.horizontal_wrapped(|ui| {
                     for (shape, name) in SelectShape::ALL {
-                        ui.selectable_value(&mut self.select_shape, shape, name);
+                        ui.selectable_value(&mut self.select_shape, shape, tr(name.0, name.1));
                     }
                 });
                 ui.add_space(4.0);
                 ui.horizontal_wrapped(|ui| {
                     for (mode, name, tip) in [
-                        (SelectMode::Replace, "Nueva", "Sustituye la selección"),
-                        (SelectMode::Add, "Añadir", "Suma a la selección"),
-                        (SelectMode::Subtract, "Quitar", "Resta de la selección"),
-                        (SelectMode::Intersect, "Intersecar", "Deja solo lo que coincide con la selección"),
+                        (SelectMode::Replace, tr("Nueva", "New"), tr("Sustituye la selección", "Replaces the selection")),
+                        (SelectMode::Add, tr("Añadir", "Add"), tr("Suma a la selección", "Adds to the selection")),
+                        (SelectMode::Subtract, tr("Quitar", "Subtract"), tr("Resta de la selección", "Subtracts from the selection")),
+                        (SelectMode::Intersect, tr("Intersecar", "Intersect"), tr("Deja solo lo que coincide con la selección", "Keeps only what overlaps the selection")),
                     ] {
                         ui.selectable_value(&mut self.select_mode, mode, name).on_hover_text(tip);
                     }
                 });
                 ui.add_space(4.0);
                 if self.select_shape == SelectShape::Varita {
-                    ui.add(Deslizador::new(&mut self.select_tolerance, 0.0..=1.0).label("Tolerancia").custom_formatter(percent));
-                    widgets::switch_row(ui, &mut self.select_contiguous, "Solo la zona tocada")
-                        .on_hover_text("Desmarcado, toma ese color en todo el lienzo");
+                    ui.add(Deslizador::new(&mut self.select_tolerance, 0.0..=1.0).label(tr("Tolerancia", "Tolerance")).custom_formatter(percent));
+                    widgets::switch_row(ui, &mut self.select_contiguous, tr("Solo la zona tocada", "Only the touched area"))
+                        .on_hover_text(tr("Desmarcado, toma ese color en todo el lienzo", "Switched off, it takes that colour over the whole canvas"));
                     self.select_source = self.source_picker(ui, self.select_source);
-                    ui.label("Haz clic sobre un color para seleccionar su zona.");
+                    ui.label(tr("Haz clic sobre un color para seleccionar su zona.", "Click on a colour to select its area."));
                 } else {
-                    ui.label("Arrastra sobre el lienzo para seleccionar. Mayús: cuadrado o círculo.");
+                    ui.label(tr("Arrastra sobre el lienzo para seleccionar. Mayús: cuadrado o círculo.", "Drag on the canvas to select. Shift: square or circle."));
                     if self.select_mode == SelectMode::Replace {
-                        ui.label("Un clic sin arrastrar quita la selección.");
+                        ui.label(tr("Un clic sin arrastrar quita la selección.", "A click without dragging removes the selection."));
                     }
                 }
                 ui.horizontal(|ui| {
-                    if ui.small_button("Invertir").on_hover_text("Ctrl+Mayús+I").clicked() {
+                    if ui.small_button(tr("Invertir", "Invert")).on_hover_text(tr("Ctrl+Mayús+I", "Ctrl+Shift+I")).clicked() {
                         self.doc.invert_selection();
                     }
-                    if ui.small_button("Deseleccionar").on_hover_text("Ctrl+D").clicked() {
+                    if ui.small_button(tr("Deseleccionar", "Deselect")).on_hover_text("Ctrl+D").clicked() {
                         self.doc.deselect();
                     }
                 });
-                ui.label("Pintar, borrar, rellenar, transformar y voltear afectan solo a lo seleccionado.");
+                ui.label(tr("Pintar, borrar, rellenar, transformar y voltear afectan solo a lo seleccionado.", "Painting, erasing, filling, transforming and flipping affect only what is selected."));
                 return;
             }
         }
@@ -3108,15 +3160,15 @@ impl SharkPaintApp {
             let title = match (self.tool, source) {
                 (Tool::Pincel, Some(i)) => {
                     let changed = self.brush_index.is_none();
-                    format!("{}{}", self.library.brushes[i].name, if changed { " (modificado)" } else { "" })
+                    format!("{}{}", self.library.brushes[i].name, if changed { tr(" (modificado)", " (modified)") } else { "" })
                 }
-                (Tool::Pincel, None) => "Pincel sin guardar".to_owned(),
+                (Tool::Pincel, None) => tr("Pincel sin guardar", "Unsaved brush").to_owned(),
                 _ => self.tool.name().to_owned(),
             };
             ui.add(egui::Label::new(egui::RichText::new(title).font(theme::bold(theme::TAM_TEXTO))).truncate());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let more = widgets::icon_button(ui, "ajustes", SMALL_BUTTON, self.brush_advanced)
-                    .on_hover_text("Más ajustes: punta, papel, mezcla, presión y guardado");
+                    .on_hover_text(tr("Más ajustes: punta, papel, mezcla, presión y guardado", "More settings: tip, paper, mixing, pressure and saving"));
                 if more.clicked() {
                     self.brush_advanced = !self.brush_advanced;
                 }
@@ -3137,8 +3189,8 @@ impl SharkPaintApp {
                         }
                     })
                     .response
-                    .on_hover_text("Modo de fusión del pincel: cómo se combina el trazo\ncon lo que ya hay en la capa")
-                    .on_disabled_hover_text("Los pinceles que mezclan color pintan siempre en modo normal");
+                    .on_hover_text(tr("Modo de fusión del pincel: cómo se combina el trazo\ncon lo que ya hay en la capa", "Blend mode of the brush: how the stroke combines\nwith what is already on the layer"))
+                    .on_disabled_hover_text(tr("Los pinceles que mezclan color pintan siempre en modo normal", "Brushes that mix colour always paint in normal mode"));
             });
         }
 
@@ -3148,19 +3200,19 @@ impl SharkPaintApp {
             // Each label sits close above its slider.
             ui.spacing_mut().item_spacing.y = 2.0;
             let b = self.active_brush();
-            ui.add(Deslizador::new(&mut b.size, 1.0..=MAX_BRUSH_SIZE).label("Tamaño").logarithmic(true).fixed_decimals(0).suffix(" px"));
+            ui.add(Deslizador::new(&mut b.size, 1.0..=MAX_BRUSH_SIZE).label(tr("Tamaño", "Size")).logarithmic(true).fixed_decimals(0).suffix(" px"));
             let rows: Vec<(&str, &mut f32, f32, &str)> = if smudging {
-                vec![("Intensidad", &mut b.flow, 0.01, ""), ("Dureza", &mut b.hardness, 0.0, "")]
+                vec![(tr("Intensidad", "Strength"), &mut b.flow, 0.01, ""), (tr("Dureza", "Hardness"), &mut b.hardness, 0.0, "")]
             } else {
                 vec![
-                    ("Opacidad", &mut b.opacity, 0.01, ""),
-                    ("Flujo", &mut b.flow, 0.01, ""),
-                    ("Dureza", &mut b.hardness, 0.0, ""),
+                    (tr("Opacidad", "Opacity"), &mut b.opacity, 0.01, ""),
+                    (tr("Flujo", "Flow"), &mut b.flow, 0.01, ""),
+                    (tr("Dureza", "Hardness"), &mut b.hardness, 0.0, ""),
                     (
-                        "Suavizado",
+                        tr("Suavizado", "Smoothing"),
                         &mut b.smoothing,
                         0.0,
-                        "Estabiliza el pulso: la línea sigue al lápiz con un poco de retraso\ny sale más limpia. Al levantar el lápiz, llega hasta donde lo dejaste.",
+                        tr("Estabiliza el pulso: la línea sigue al lápiz con un poco de retraso\ny sale más limpia. Al levantar el lápiz, llega hasta donde lo dejaste.", "Steadies your hand: the line follows the pen with a little delay\nand comes out cleaner. When you lift the pen, it reaches where you left it."),
                     ),
                 ]
             };
@@ -3179,25 +3231,25 @@ impl SharkPaintApp {
             ui.spacing_mut().slider_width = 100.0;
             if !smudging {
                 let b = self.active_brush();
-                ui.add(Deslizador::new(&mut b.spacing, 0.01..=2.0).label("Espaciado").custom_formatter(percent));
-                widgets::switch_row(ui, &mut self.symmetry, "Simetría")
-                    .on_hover_text("Repite cada trazo en espejo. Los ejes se eligen y se colocan desde el menú Simetría.");
+                ui.add(Deslizador::new(&mut b.spacing, 0.01..=2.0).label(tr("Espaciado", "Spacing")).custom_formatter(percent));
+                widgets::switch_row(ui, &mut self.symmetry, tr("Simetría", "Symmetry"))
+                    .on_hover_text(tr("Repite cada trazo en espejo. Los ejes se eligen y se colocan desde el menú Simetría.", "Mirrors each stroke. The axes are chosen and placed from the Symmetry menu."));
             }
-            egui::CollapsingHeader::new("Presión del lápiz").default_open(true).show(ui, |ui| {
+            egui::CollapsingHeader::new(tr("Presión del lápiz", "Pen pressure")).default_open(true).show(ui, |ui| {
                 let b = self.active_brush();
-                widgets::switch_row(ui, &mut b.pressure_size, "Controla el tamaño");
+                widgets::switch_row(ui, &mut b.pressure_size, tr("Controla el tamaño", "Controls the size"));
                 ui.add_enabled_ui(b.pressure_size, |ui| {
-                    ui.add(Deslizador::new(&mut b.min_size, 0.0..=1.0).label("Tamaño mínimo").custom_formatter(percent));
+                    ui.add(Deslizador::new(&mut b.min_size, 0.0..=1.0).label(tr("Tamaño mínimo", "Minimum size")).custom_formatter(percent));
                 });
-                widgets::switch_row(ui, &mut b.pressure_flow, if smudging { "Controla la intensidad" } else { "Controla el flujo" });
+                widgets::switch_row(ui, &mut b.pressure_flow, if smudging { tr("Controla la intensidad", "Controls the strength") } else { tr("Controla el flujo", "Controls the flow") });
             });
             if !smudging {
-                egui::CollapsingHeader::new("Punta").default_open(false).show(ui, |ui| self.tip_settings(ui));
-                egui::CollapsingHeader::new("Textura de papel").default_open(false).show(ui, |ui| self.paper_settings(ui));
-                egui::CollapsingHeader::new("Mezcla de color").default_open(false).show(ui, |ui| self.mix_settings(ui));
+                egui::CollapsingHeader::new(tr("Punta", "Tip")).default_open(false).show(ui, |ui| self.tip_settings(ui));
+                egui::CollapsingHeader::new(tr("Textura de papel", "Paper texture")).default_open(false).show(ui, |ui| self.paper_settings(ui));
+                egui::CollapsingHeader::new(tr("Mezcla de color", "Colour mixing")).default_open(false).show(ui, |ui| self.mix_settings(ui));
             }
             if self.tool == Tool::Pincel {
-                egui::CollapsingHeader::new("Guardar en la biblioteca").default_open(false).show(ui, |ui| self.brush_storage(ui));
+                egui::CollapsingHeader::new(tr("Guardar en la biblioteca", "Save to the library")).default_open(false).show(ui, |ui| self.brush_storage(ui));
             }
         }
         if self.tool == Tool::Pincel {
@@ -3236,7 +3288,7 @@ impl SharkPaintApp {
     /// the height left in the panel.
     fn layers_panel(&mut self, ui: &mut egui::Ui, commands: &mut Vec<Command>, list_height: Option<f32>) {
         self.sync_thumbnails(ui.ctx());
-        widgets::title(ui, "Capas");
+        widgets::title(ui, tr("Capas", "Layers"));
         let count = self.doc.layers().len();
         let active = self.doc.active_layer();
         let text = ui.visuals().strong_text_color();
@@ -3257,25 +3309,25 @@ impl SharkPaintApp {
                 let button = ui.add_enabled_ui(enabled, |ui| widgets::icon_button(ui, name, LAYER_BUTTON, false)).inner;
                 button.on_hover_text(tip).on_disabled_hover_text(tip).clicked()
             };
-            if tool(ui, "mas", true, "Nueva capa (Ctrl+Mayús+N)") {
+            if tool(ui, "mas", true, tr("Nueva capa (Ctrl+Mayús+N)", "New layer (Ctrl+Shift+N)")) {
                 commands.push(Command::LayerAdd);
             }
             let tip = if many {
-                "Duplicar todo lo seleccionado (Ctrl+J)"
+                tr("Duplicar todo lo seleccionado (Ctrl+J)", "Duplicate everything selected (Ctrl+J)")
             } else if chosen_group.is_some() {
-                "Duplicar el grupo con todo lo que contiene (Ctrl+J)"
+                tr("Duplicar el grupo con todo lo que contiene (Ctrl+J)", "Duplicate the group with everything in it (Ctrl+J)")
             } else {
-                "Duplicar capa (Ctrl+J)"
+                tr("Duplicar capa (Ctrl+J)", "Duplicate layer (Ctrl+J)")
             };
             if tool(ui, "duplicar", true, tip) {
                 commands.push(Command::LayerDuplicate);
             }
             let tip = if many {
-                "Agrupar: mete todo lo seleccionado en un grupo nuevo, en el mismo orden"
+                tr("Agrupar: mete todo lo seleccionado en un grupo nuevo, en el mismo orden", "Group: puts everything selected into a new group, in the same order")
             } else if chosen_group.is_some() {
-                "Agrupar: mete este grupo dentro de un grupo nuevo"
+                tr("Agrupar: mete este grupo dentro de un grupo nuevo", "Group: puts this group inside a new group")
             } else {
-                "Agrupar: pone la capa en un grupo nuevo\n(Ctrl + clic o Mayús + clic en la lista para elegir varias capas)"
+                tr("Agrupar: pone la capa en un grupo nuevo\n(Ctrl + clic o Mayús + clic en la lista para elegir varias capas)", "Group: puts the layer in a new group\n(Ctrl + click or Shift + click in the list to choose several layers)")
             };
             if tool(ui, "carpetaNueva", true, tip) {
                 commands.push(Command::LayerGroup);
@@ -3283,36 +3335,36 @@ impl SharkPaintApp {
             match chosen_group {
                 // A group is chosen: the arrows move all of it.
                 Some(id) => {
-                    if tool(ui, "subir", true, "Subir el grupo (en el borde del grupo que lo contiene, sale de él)") {
+                    if tool(ui, "subir", true, tr("Subir el grupo (en el borde del grupo que lo contiene, sale de él)", "Move the group up (at the edge of the group it is in, it leaves it)")) {
                         self.doc.move_group(id, true);
                     }
-                    if tool(ui, "bajar", true, "Bajar el grupo (en el borde del grupo que lo contiene, sale de él)") {
+                    if tool(ui, "bajar", true, tr("Bajar el grupo (en el borde del grupo que lo contiene, sale de él)", "Move the group down (at the edge of the group it is in, it leaves it)")) {
                         self.doc.move_group(id, false);
                     }
-                    let tip = if many { "Combinar todo lo seleccionado en una sola capa" } else { "Combinar el grupo en una sola capa" };
+                    let tip = if many { tr("Combinar todo lo seleccionado en una sola capa", "Merge everything selected into a single layer") } else { tr("Combinar el grupo en una sola capa", "Merge the group into a single layer") };
                     if tool(ui, "fusionar", true, tip) {
                         commands.push(Command::LayerMerge);
                     }
-                    if tool(ui, "quitar", true, "Desagrupar: las capas y los grupos de dentro se quedan") {
+                    if tool(ui, "quitar", true, tr("Desagrupar: las capas y los grupos de dentro se quedan", "Ungroup: the layers and groups inside stay")) {
                         self.doc.ungroup(id);
                         self.active_group = None;
                     }
                 }
                 None => {
                     let grouped = self.doc.active().group != 0;
-                    let tip = if grouped { "Subir capa (en el borde del grupo, sale de él)" } else { "Subir capa" };
+                    let tip = if grouped { tr("Subir capa (en el borde del grupo, sale de él)", "Move layer up (at the edge of the group, it leaves it)") } else { tr("Subir capa", "Move layer up") };
                     if tool(ui, "subir", active + 1 < count || grouped, tip) {
                         commands.push(Command::LayerMove(true));
                     }
-                    let tip = if grouped { "Bajar capa (en el borde del grupo, sale de él)" } else { "Bajar capa" };
+                    let tip = if grouped { tr("Bajar capa (en el borde del grupo, sale de él)", "Move layer down (at the edge of the group, it leaves it)") } else { tr("Bajar capa", "Move layer down") };
                     if tool(ui, "bajar", active > 0 || grouped, tip) {
                         commands.push(Command::LayerMove(false));
                     }
-                    let tip = if many { "Combinar todo lo seleccionado en una sola capa" } else { "Combinar con la capa inferior" };
+                    let tip = if many { tr("Combinar todo lo seleccionado en una sola capa", "Merge everything selected into a single layer") } else { tr("Combinar con la capa inferior", "Merge with the layer below") };
                     if tool(ui, "fusionar", many || active > 0, tip) {
                         commands.push(Command::LayerMerge);
                     }
-                    if tool(ui, "quitar", count > 1, if many { "Eliminar todo lo seleccionado" } else { "Eliminar capa" }) {
+                    if tool(ui, "quitar", count > 1, if many { tr("Eliminar todo lo seleccionado", "Delete everything selected") } else { tr("Eliminar capa", "Delete layer") }) {
                         commands.push(Command::LayerDelete);
                     }
                 }
@@ -3322,21 +3374,21 @@ impl SharkPaintApp {
         // Flipping, close at hand: the selection if there is one, else the layer.
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
-            let what = if self.doc.selection().is_some() { "la selección" } else { "la capa" };
-            for (name, horizontal, way) in [("voltearH", true, "horizontalmente"), ("voltearV", false, "verticalmente")] {
-                if widgets::icon_button(ui, name, LAYER_BUTTON, false).on_hover_text(format!("Voltear {what} {way}")).clicked() {
+            let what = if self.doc.selection().is_some() { tr("la selección", "the selection") } else { tr("la capa", "the layer") };
+            for (name, horizontal, way) in [("voltearH", true, tr("horizontalmente", "horizontally")), ("voltearV", false, tr("verticalmente", "vertically"))] {
+                if widgets::icon_button(ui, name, LAYER_BUTTON, false).on_hover_text(trfmt!("Voltear {what} {way}", "Flip {what} {way}")).clicked() {
                     commands.push(Command::FlipContents(horizontal));
                 }
             }
-            ui.weak("Voltear");
+            ui.weak(tr("Voltear", "Flip"));
             ui.add_space(8.0);
             let has_mask = self.doc.active().mask.is_some();
             let tip = if has_mask {
-                "Máscara de capa: trabajar en la máscara o en la capa"
+                tr("Máscara de capa: trabajar en la máscara o en la capa", "Layer mask: work on the mask or on the layer")
             } else if self.doc.selection().is_some() {
-                "Añadir máscara desde la selección: oculta lo de fuera sin borrarlo"
+                tr("Añadir máscara desde la selección: oculta lo de fuera sin borrarlo", "Add a mask from the selection: hides what is outside without erasing it")
             } else {
-                "Añadir máscara: oculta partes de la capa sin borrarlas"
+                tr("Añadir máscara: oculta partes de la capa sin borrarlas", "Add a mask: hides parts of the layer without erasing them")
             };
             let button = ui
                 .add_enabled_ui(chosen_group.is_none(), |ui| widgets::icon_button(ui, "mascara", LAYER_BUTTON, self.mask_editing))
@@ -3348,7 +3400,7 @@ impl SharkPaintApp {
                     commands.push(Command::MaskAdd);
                 }
             }
-            ui.weak("Máscara");
+            ui.weak(tr("Máscara", "Mask"));
         });
 
         // Properties of the chosen group, or of the active layer; they fold
@@ -3356,8 +3408,8 @@ impl SharkPaintApp {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
             let mut open = !self.fold_properties;
-            widgets::fold_arrow(ui, &mut open, "los ajustes de la capa");
-            let label = widgets::caption(ui, if chosen_group.is_some() { "Ajustes del grupo" } else { "Ajustes de la capa" });
+            widgets::fold_arrow(ui, &mut open, tr("los ajustes de la capa", "the layer settings"));
+            let label = widgets::caption(ui, if chosen_group.is_some() { tr("Ajustes del grupo", "Group settings") } else { tr("Ajustes de la capa", "Layer settings") });
             if label.interact(Sense::click()).clicked() {
                 open = !open;
             }
@@ -3370,11 +3422,11 @@ impl SharkPaintApp {
             let mut group = before.clone();
             let mut continuous = false;
             egui::Grid::new("grupo_activo").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
-                ui.label("Grupo");
+                ui.label(tr("Grupo", "Group"));
                 let name = ui.add(egui::TextEdit::singleline(&mut group.name).desired_width(150.0));
                 continuous |= name.has_focus();
                 ui.end_row();
-                ui.label("Modo");
+                ui.label(tr("Modo", "Mode"));
                 egui::ComboBox::from_id_salt("modo_fusion_grupo").selected_text(group.blend.name()).show_ui(ui, |ui| {
                     for mode in BlendMode::ALL {
                         ui.selectable_value(&mut group.blend, mode, mode.name());
@@ -3382,12 +3434,12 @@ impl SharkPaintApp {
                 });
                 ui.end_row();
             });
-            let slider = ui.add(Deslizador::new(&mut group.opacity, 0.0..=1.0).label("Opacidad").custom_formatter(percent));
+            let slider = ui.add(Deslizador::new(&mut group.opacity, 0.0..=1.0).label(tr("Opacidad", "Opacity")).custom_formatter(percent));
             continuous |= slider.dragged();
             ui.label(if group.blend == BlendMode::Normal {
-                "En modo normal, cada capa del grupo se mezcla por su cuenta con lo de abajo."
+                tr("En modo normal, cada capa del grupo se mezcla por su cuenta con lo de abajo.", "In normal mode, each layer of the group blends on its own with what is below.")
             } else {
-                "Las capas del grupo se combinan entre sí y el resultado se mezcla con lo de abajo."
+                tr("Las capas del grupo se combinan entre sí y el resultado se mezcla con lo de abajo.", "The layers of the group are combined with each other and the result blends with what is below.")
             });
             if group != before {
                 self.doc.set_group(group, self.prop_edit_active);
@@ -3408,11 +3460,11 @@ impl SharkPaintApp {
         let mut continuous = false;
         let percent = |v: f64, _: std::ops::RangeInclusive<usize>| format!("{:.0} %", v * 100.0);
         egui::Grid::new("capa_activa").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
-            ui.label("Nombre");
+            ui.label(tr("Nombre", "Name"));
             let name = ui.add(egui::TextEdit::singleline(&mut props.name).desired_width(150.0));
             continuous |= name.has_focus();
             ui.end_row();
-            ui.label("Modo");
+            ui.label(tr("Modo", "Mode"));
             egui::ComboBox::from_id_salt("modo_fusion")
                 .selected_text(props.blend.name())
                 .show_ui(ui, |ui| {
@@ -3422,15 +3474,15 @@ impl SharkPaintApp {
                 });
             ui.end_row();
         });
-        let slider = ui.add(Deslizador::new(&mut props.opacity, 0.0..=1.0).label("Opacidad").custom_formatter(percent));
+        let slider = ui.add(Deslizador::new(&mut props.opacity, 0.0..=1.0).label(tr("Opacidad", "Opacity")).custom_formatter(percent));
         continuous |= slider.dragged();
-        widgets::switch_row(ui, &mut props.alpha_lock, "Bloquear transparencia")
-            .on_hover_text("Pinta solo sobre lo que ya está dibujado en la capa");
-        widgets::switch_row(ui, &mut props.reference, "Capa de referencia")
-            .on_hover_text("El relleno y la varita mágica pueden guiarse solo por las capas de referencia.\nMarca aquí tu lineart y pinta en otra capa.");
+        widgets::switch_row(ui, &mut props.alpha_lock, tr("Bloquear transparencia", "Lock transparency"))
+            .on_hover_text(tr("Pinta solo sobre lo que ya está dibujado en la capa", "Paints only over what is already drawn on the layer"));
+        widgets::switch_row(ui, &mut props.reference, tr("Capa de referencia", "Reference layer"))
+            .on_hover_text(tr("El relleno y la varita mágica pueden guiarse solo por las capas de referencia.\nMarca aquí tu lineart y pinta en otra capa.", "The fill and the magic wand can go by the reference layers only.\nMark your line art here and paint on another layer."));
         ui.add_enabled_ui(active > 0, |ui| {
-            widgets::switch_row(ui, &mut props.clip, "Recortar a la capa inferior")
-                .on_hover_text("La capa solo se ve donde la capa de debajo tiene dibujo.\nÚtil para sombras y luces sin salirse del color base.");
+            widgets::switch_row(ui, &mut props.clip, tr("Recortar a la capa inferior", "Clip to the layer below"))
+                .on_hover_text(tr("La capa solo se ve donde la capa de debajo tiene dibujo.\nÚtil para sombras y luces sin salirse del color base.", "The layer only shows where the layer below has something drawn.\nUseful for shadows and lights that stay inside the base colour."));
         });
         if props != before {
             self.doc.set_layer_props(active, props, self.prop_edit_active);
@@ -3443,24 +3495,24 @@ impl SharkPaintApp {
             ui.add_space(2.0);
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
-                ui.label("Máscara:");
-                ui.selectable_value(&mut self.mask_editing, false, "Capa").on_hover_text("El pincel y el borrador pintan la capa");
-                ui.selectable_value(&mut self.mask_editing, true, "Máscara")
-                    .on_hover_text("El borrador oculta y el pincel vuelve a mostrar, sin borrar nada");
+                ui.label(tr("Máscara:", "Mask:"));
+                ui.selectable_value(&mut self.mask_editing, false, tr("Capa", "Layer")).on_hover_text(tr("El pincel y el borrador pintan la capa", "The brush and the eraser paint the layer"));
+                ui.selectable_value(&mut self.mask_editing, true, tr("Máscara", "Mask"))
+                    .on_hover_text(tr("El borrador oculta y el pincel vuelve a mostrar, sin borrar nada", "The eraser hides and the brush shows again, without erasing anything"));
             });
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
                 let mut on = enabled;
-                if widgets::switch_row(ui, &mut on, "Activa").on_hover_text("Desmarcada, la capa se ve entera sin perder la máscara").changed() {
+                if widgets::switch_row(ui, &mut on, tr("Activa", "On")).on_hover_text(tr("Desmarcada, la capa se ve entera sin perder la máscara", "Switched off, the whole layer shows without losing the mask")).changed() {
                     self.doc.set_mask_enabled(on);
                 }
-                if ui.small_button("Invertir").clicked() {
+                if ui.small_button(tr("Invertir", "Invert")).clicked() {
                     self.doc.invert_mask();
                 }
-                if ui.small_button("Aplicar").on_hover_text("Borra de la capa lo oculto y quita la máscara").clicked() {
+                if ui.small_button(tr("Aplicar", "Apply")).on_hover_text(tr("Borra de la capa lo oculto y quita la máscara", "Erases what is hidden from the layer and removes the mask")).clicked() {
                     self.doc.apply_mask();
                 }
-                if ui.small_button("Eliminar").on_hover_text("Quita la máscara; la capa vuelve a verse entera").clicked() {
+                if ui.small_button(tr("Eliminar", "Delete")).on_hover_text(tr("Quita la máscara; la capa vuelve a verse entera", "Removes the mask; the whole layer shows again")).clicked() {
                     self.doc.remove_mask();
                 }
             });
@@ -3535,7 +3587,7 @@ impl SharkPaintApp {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 2.0;
                         ui.add_space(12.0 * depth as f32);
-                        let (eye, tip) = if group.visible { ("ojo", "Ocultar grupo") } else { ("ojoCerrado", "Mostrar grupo") };
+                        let (eye, tip) = if group.visible { ("ojo", tr("Ocultar grupo", "Hide group")) } else { ("ojoCerrado", tr("Mostrar grupo", "Show group")) };
                         let button = egui::Button::image(icon(eye, 16.0, ink)).frame(false).min_size(Vec2::new(26.0, 26.0));
                         if ui.add(button).on_hover_text(tip).clicked() {
                             toggle_group = Some(group.id);
@@ -3608,9 +3660,9 @@ impl SharkPaintApp {
                     // Set in once for every group the layer is in.
                     ui.add_space(12.0 * chain.len() as f32);
                     let (eye, tip) = if props.visible {
-                        ("ojo", "Ocultar capa")
+                        ("ojo", tr("Ocultar capa", "Hide layer"))
                     } else {
-                        ("ojoCerrado", "Mostrar capa")
+                        ("ojoCerrado", tr("Mostrar capa", "Show layer"))
                     };
                     let button = egui::Button::image(icon(eye, 16.0, ink))
                         .frame(false)
@@ -3850,18 +3902,18 @@ impl SharkPaintApp {
             ui.visuals_mut().override_text_color = Some(theme::TEXTO_SECUNDARIO);
             ui.label(format!("{} × {} px", self.doc.width, self.doc.height));
             ui.separator();
-            ui.label(format!("Zoom {:.0} %", self.view.zoom * 100.0));
+            ui.label(trfmt!("Zoom {:.0} %", "Zoom {:.0} %", self.view.zoom * 100.0));
             ui.separator();
-            ui.label(format!("Rotación {:.0}°", self.view.rotation.to_degrees()));
+            ui.label(trfmt!("Rotación {:.0}°", "Rotation {:.0}°", self.view.rotation.to_degrees()));
             ui.separator();
             if self.pen_seen {
-                ui.label(format!("Presión {:.0} %", self.last_pressure * 100.0));
+                ui.label(trfmt!("Presión {:.0} %", "Pressure {:.0} %", self.last_pressure * 100.0));
             } else {
-                ui.label("Lápiz: sin detectar (usando ratón)");
+                ui.label(tr("Lápiz: sin detectar (usando ratón)", "Pen: not detected (using the mouse)"));
             }
             if self.doc.is_editing_mask() {
                 ui.separator();
-                ui.colored_label(theme::BIOLUZ, "Máscara: el borrador oculta, el pincel muestra");
+                ui.colored_label(theme::BIOLUZ, tr("Máscara: el borrador oculta, el pincel muestra", "Mask: the eraser hides, the brush shows"));
             }
             if !self.status.is_empty() {
                 ui.separator();
@@ -3949,7 +4001,7 @@ impl SharkPaintApp {
     /// than the canvas. `rgba` is 8-bit and not premultiplied.
     fn insert_image(&mut self, name: &str, width: usize, height: usize, rgba: Vec<u8>) {
         if width == 0 || height == 0 || rgba.len() != width * height * 4 {
-            self.status = "La imagen no se pudo leer.".into();
+            self.status = tr("La imagen no se pudo leer.", "The image could not be read.").into();
             return;
         }
         let fit = (self.doc.width as f64 / width as f64).min(self.doc.height as f64 / height as f64);
@@ -3963,32 +4015,32 @@ impl SharkPaintApp {
             let Some(source) = image::RgbaImage::from_raw(width as u32, height as u32, rgba) else { return };
             let scaled = image::imageops::resize(&source, w, h, image::imageops::FilterType::Lanczos3);
             (width, height, rgba) = (w as usize, h as usize, scaled.into_raw());
-            note = format!(" (reducida al {:.0} % para caber en el lienzo)", fit * 100.0);
+            note = trfmt!(" (reducida al {:.0} % para caber en el lienzo)", " (shrunk to {:.0} % to fit the canvas)", fit * 100.0);
         }
         let x = (self.doc.width as i32 - width as i32) / 2;
         let y = (self.doc.height as i32 - height as i32) / 2;
         self.doc.add_image_layer(name, width, height, &rgba, x, y);
         // The move tool is what comes next: placing the image.
         self.tool = Tool::Mover;
-        self.status = format!("Imagen insertada en una capa nueva{note}. Arrástrala para colocarla.");
+        self.status = trfmt!("Imagen insertada en una capa nueva{note}. Arrástrala para colocarla.", "Image inserted on a new layer{note}. Drag it into place.");
     }
 
     fn insert_image_file(&mut self, path: &std::path::Path) {
         match image::open(path) {
             Ok(decoded) => {
                 let rgba = decoded.into_rgba8();
-                let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Imagen".into());
+                let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| tr("Imagen", "Image").into());
                 let (w, h) = (rgba.width() as usize, rgba.height() as usize);
                 self.insert_image(&name, w, h, rgba.into_raw());
             }
-            Err(e) => self.status = format!("No se pudo abrir {}: {e}", path.display()),
+            Err(e) => self.status = trfmt!("No se pudo abrir {}: {e}", "Could not open {}: {e}", path.display()),
         }
     }
 
     fn pick_image_file(&mut self) {
         let picked = rfd::FileDialog::new()
-            .set_title("Insertar imagen")
-            .add_filter("Imágenes", &["png", "jpg", "jpeg", "webp", "bmp", "gif"])
+            .set_title(tr("Insertar imagen", "Insert image"))
+            .add_filter(tr("Imágenes", "Images"), &["png", "jpg", "jpeg", "webp", "bmp", "gif"])
             .pick_file();
         if let Some(path) = picked {
             self.insert_image_file(&path);
@@ -4000,7 +4052,7 @@ impl SharkPaintApp {
     fn copy(&mut self, cut: bool) {
         self.doc.end_stroke();
         let Some((rect, rgba)) = self.doc.copy_pixels() else {
-            self.status = "No hay nada que copiar en la capa activa.".into();
+            self.status = tr("No hay nada que copiar en la capa activa.", "There is nothing to copy on the active layer.").into();
             return;
         };
         // Also offer it to other applications; failing that is not a problem.
@@ -4019,24 +4071,24 @@ impl SharkPaintApp {
                 self.doc.clear_active_layer();
             }
         }
-        self.status = if cut { "Cortado." } else { "Copiado." }.into();
+        self.status = if cut { tr("Cortado.", "Cut.") } else { tr("Copiado.", "Copied.") }.into();
     }
 
     /// Pastes an image that arrived from the clipboard. What SharkPaint itself
     /// copied goes back exactly where it was; anything else is centred.
     fn paste_image(&mut self, width: usize, height: usize, rgba: Vec<u8>) {
         if self.pointer_on_references {
-            self.add_reference("Referencia pegada", width, height, rgba);
+            self.add_reference(tr("Referencia pegada", "Pasted reference"), width, height, rgba);
             return;
         }
         match &self.clip {
             Some((rect, own)) if (rect.width(), rect.height()) == (width, height) => {
                 let (rect, own) = (*rect, own.clone());
-                self.doc.add_image_layer("Capa pegada", width, height, &own, rect.x0, rect.y0);
+                self.doc.add_image_layer(tr("Capa pegada", "Pasted layer"), width, height, &own, rect.x0, rect.y0);
                 self.tool = Tool::Mover;
-                self.status = "Pegado en una capa nueva. Arrástrala para colocarla.".into();
+                self.status = tr("Pegado en una capa nueva. Arrástrala para colocarla.", "Pasted on a new layer. Drag it into place.").into();
             }
-            _ => self.insert_image("Imagen pegada", width, height, rgba),
+            _ => self.insert_image(tr("Imagen pegada", "Pasted image"), width, height, rgba),
         }
     }
 
@@ -4050,7 +4102,7 @@ impl SharkPaintApp {
                 let (w, h, own) = (rect.width(), rect.height(), own.clone());
                 self.paste_image(w, h, own);
             }
-            (Err(_), None) => self.status = "No hay ninguna imagen en el portapapeles.".into(),
+            (Err(_), None) => self.status = tr("No hay ninguna imagen en el portapapeles.", "There is no image on the clipboard.").into(),
         }
     }
 
@@ -4059,7 +4111,7 @@ impl SharkPaintApp {
         let before = self.library.brushes.len();
         match self.library.import_abr(path) {
             Ok(count) => {
-                self.status = format!("{count} pinceles importados de «{}».", path.file_name().unwrap_or_default().to_string_lossy());
+                self.status = trfmt!("{count} pinceles importados de «{}».", "{count} brushes imported from “{}”.", path.file_name().unwrap_or_default().to_string_lossy());
                 // New brushes are at the end; re-imported ones keep their place.
                 if let Some(brush) = self.library.brushes.get(before) {
                     self.brush = brush.settings.clone();
@@ -4072,7 +4124,7 @@ impl SharkPaintApp {
                 }
                 self.library.save();
             }
-            Err(e) => self.status = format!("No se pudieron importar los pinceles: {e}"),
+            Err(e) => self.status = trfmt!("No se pudieron importar los pinceles: {e}", "Could not import the brushes: {e}"),
         }
     }
 
@@ -4103,7 +4155,7 @@ impl SharkPaintApp {
             }
             let on_references = self.pointer_on_references;
             if path.extension().is_some_and(|e| e.eq_ignore_ascii_case(PROJECT_EXTENSION) || e.eq_ignore_ascii_case("psd")) {
-                self.status = "Para abrir un proyecto o un documento .psd usa Archivo → Abrir.".into();
+                self.status = tr("Para abrir un proyecto o un documento .psd usa Archivo → Abrir.", "To open a project or a .psd document use File → Open.").into();
             } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("abr")) {
                 self.import_abr(&path);
             } else if on_references {
@@ -4286,18 +4338,18 @@ impl SharkPaintApp {
                     );
                     if !alt && self.doc.is_editing_mask() && paints && !matches!(self.tool, Tool::Pincel | Tool::Borrador) {
                         self.status =
-                            "Está elegida la máscara: en ella solo trabajan el borrador (oculta) y el pincel (muestra). Elige la capa para usar otra herramienta."
+                            tr("Está elegida la máscara: en ella solo trabajan el borrador (oculta) y el pincel (muestra). Elige la capa para usar otra herramienta.", "The mask is chosen: only the eraser (hides) and the brush (shows) work on it. Choose the layer to use another tool.")
                                 .into();
                         continue;
                     }
                     if !alt && self.tool == Tool::Transformar && self.doc.active().mask.is_some() {
                         self.status =
-                            "La capa tiene una máscara: aplícala o elimínala (menú Capa → Máscara) antes de transformarla.".into();
+                            tr("La capa tiene una máscara: aplícala o elimínala (menú Capa → Máscara) antes de transformarla.", "The layer has a mask: apply it or delete it (Layer → Mask menu) before transforming it.").into();
                         continue;
                     }
                     if paints && !alt && self.doc.active_is_text() && !self.doc.is_editing_mask() {
                         self.status =
-                            "Es una capa de texto: cámbiala con la herramienta Texto, o conviértela en imagen (menú Capa) para pintar en ella."
+                            tr("Es una capa de texto: cámbiala con la herramienta Texto, o conviértela en imagen (menú Capa) para pintar en ella.", "It is a text layer: change it with the Text tool, or convert it to an image (Layer menu) to paint on it.")
                                 .into();
                         continue;
                     }
@@ -4323,7 +4375,7 @@ impl SharkPaintApp {
                         continue;
                     }
                     if !self.doc.active().props.visible {
-                        self.status = "La capa activa está oculta: muéstrala para pintar en ella.".into();
+                        self.status = tr("La capa activa está oculta: muéstrala para pintar en ella.", "The active layer is hidden: show it to paint on it.").into();
                         continue;
                     }
                     match self.tool {
@@ -4757,15 +4809,15 @@ impl SharkPaintApp {
     /// The choice of which layers a fill or the magic wand goes by.
     fn source_picker(&self, ui: &mut egui::Ui, current: FillSource) -> FillSource {
         let mut chosen = current;
-        ui.label("Guiarse por:");
+        ui.label(tr("Guiarse por:", "Go by:"));
         ui.horizontal_wrapped(|ui| {
-            ui.selectable_value(&mut chosen, FillSource::Layer, "Capa actual").on_hover_text("Solo cuenta lo que hay en la capa en la que trabajas");
-            ui.selectable_value(&mut chosen, FillSource::Reference, "Capas de referencia")
-                .on_hover_text("Solo cuentan las capas marcadas como referencia (por ejemplo, el lineart),\nsin importar el color que haya en las demás");
-            ui.selectable_value(&mut chosen, FillSource::All, "Todas las capas").on_hover_text("Cuentan las líneas y el color de cualquier capa visible");
+            ui.selectable_value(&mut chosen, FillSource::Layer, tr("Capa actual", "Current layer")).on_hover_text(tr("Solo cuenta lo que hay en la capa en la que trabajas", "Only what is on the layer you are working on counts"));
+            ui.selectable_value(&mut chosen, FillSource::Reference, tr("Capas de referencia", "Reference layers"))
+                .on_hover_text(tr("Solo cuentan las capas marcadas como referencia (por ejemplo, el lineart),\nsin importar el color que haya en las demás", "Only the layers marked as reference count (the line art, for example),\nwhatever colour there is on the others"));
+            ui.selectable_value(&mut chosen, FillSource::All, tr("Todas las capas", "All layers")).on_hover_text(tr("Cuentan las líneas y el color de cualquier capa visible", "The lines and colour of any visible layer count"));
         });
         if chosen == FillSource::Reference && !self.doc.has_reference_layers() {
-            ui.weak("Aún no hay ninguna capa de referencia: márcala en el panel de capas. Mientras tanto se guía por todas.");
+            ui.weak(tr("Aún no hay ninguna capa de referencia: márcala en el panel de capas. Mientras tanto se guía por todas.", "There is no reference layer yet: mark one in the layers panel. Meanwhile it goes by all of them."));
         }
         chosen
     }
@@ -4777,7 +4829,7 @@ impl SharkPaintApp {
         self.xform = None;
         self.xform_empty = None;
         self.text_anchor = None;
-        self.status = format!("{status} Ahora mide {} × {} px.", self.doc.width, self.doc.height);
+        self.status = trfmt!("{status} Ahora mide {} × {} px.", "{status} It now measures {} × {} px.", self.doc.width, self.doc.height);
     }
 
     /// The window for the canvas size: with or without rescaling the picture.
@@ -4787,20 +4839,20 @@ impl SharkPaintApp {
         let (old_w, old_h) = (self.doc.width, self.doc.height);
         let mut apply = false;
         let mut cancel = false;
-        let title = if dialog.scale { "Redimensionar imagen" } else { "Tamaño del lienzo" };
+        let title = if dialog.scale { tr("Redimensionar imagen", "Resize image") } else { tr("Tamaño del lienzo", "Canvas size") };
         let (_, dismissed) = widgets::dialog(ctx, title, |ui| {
-                ui.label(format!("Tamaño actual: {old_w} × {old_h} px"));
+                ui.label(trfmt!("Tamaño actual: {old_w} × {old_h} px", "Current size: {old_w} × {old_h} px"));
                 let before = (dialog.width, dialog.height);
                 egui::Grid::new("lienzo").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
-                    ui.label("Ancho");
+                    ui.label(tr("Ancho", "Width"));
                     widgets::number(ui, egui::DragValue::new(&mut dialog.width).range(1..=max_side).suffix(" px"));
                     ui.end_row();
-                    ui.label("Alto");
+                    ui.label(tr("Alto", "Height"));
                     widgets::number(ui, egui::DragValue::new(&mut dialog.height).range(1..=max_side).suffix(" px"));
                     ui.end_row();
                 });
                 if dialog.scale {
-                    widgets::switch_row(ui, &mut dialog.keep_ratio, "Mantener proporción");
+                    widgets::switch_row(ui, &mut dialog.keep_ratio, tr("Mantener proporción", "Keep proportions"));
                     if dialog.keep_ratio {
                         // The side that was not touched follows the one that was.
                         let ratio = old_w as f32 / old_h as f32;
@@ -4818,9 +4870,9 @@ impl SharkPaintApp {
                             }
                         }
                     });
-                    ui.label("El dibujo entero se agranda o se reduce.");
+                    ui.label(tr("El dibujo entero se agranda o se reduce.", "The whole drawing is enlarged or shrunk."));
                 } else {
-                    ui.label("El dibujo se queda en:");
+                    ui.label(tr("El dibujo se queda en:", "The drawing stays at:"));
                     egui::Grid::new("ancla").spacing([2.0, 2.0]).show(ui, |ui| {
                         for row in 0..3u8 {
                             for column in 0..3u8 {
@@ -4833,12 +4885,12 @@ impl SharkPaintApp {
                             ui.end_row();
                         }
                     });
-                    ui.label("El dibujo conserva su tamaño; se añade o se quita espacio.");
+                    ui.label(tr("El dibujo conserva su tamaño; se añade o se quita espacio.", "The drawing keeps its size; space is added or removed."));
                 }
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    apply = widgets::button(ui, "Aplicar", ButtonKind::Primary, true).clicked();
-                    cancel = widgets::button(ui, "Cancelar", ButtonKind::Plain, true).clicked();
+                    apply = widgets::button(ui, tr("Aplicar", "Apply"), ButtonKind::Primary, true).clicked();
+                    cancel = widgets::button(ui, tr("Cancelar", "Cancel"), ButtonKind::Plain, true).clicked();
                 });
         });
         cancel |= dismissed;
@@ -4852,7 +4904,7 @@ impl SharkPaintApp {
                 self.doc.resize_canvas(width, height, shift(width, old_w, anchor.0), shift(height, old_h, anchor.1))
             };
             if changed {
-                self.after_canvas_change(if scale { "Imagen redimensionada." } else { "Tamaño del lienzo cambiado." });
+                self.after_canvas_change(if scale { tr("Imagen redimensionada.", "Image resized.") } else { tr("Tamaño del lienzo cambiado.", "Canvas size changed.") });
             }
         }
         if apply || cancel {
@@ -4865,21 +4917,21 @@ impl SharkPaintApp {
         let max_side = ctx.input(|i| i.max_texture_side).max(256);
         let mut create = false;
         let mut cancel = false;
-        let (_, dismissed) = widgets::dialog(ctx, "Nuevo lienzo", |ui| {
+        let (_, dismissed) = widgets::dialog(ctx, tr("Nuevo lienzo", "New canvas"), |ui| {
                 egui::Grid::new("nuevo").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
-                    ui.label("Ancho");
+                    ui.label(tr("Ancho", "Width"));
                     widgets::number(ui, egui::DragValue::new(&mut dialog.width).range(16..=max_side).suffix(" px"));
                     ui.end_row();
-                    ui.label("Alto");
+                    ui.label(tr("Alto", "Height"));
                     widgets::number(ui, egui::DragValue::new(&mut dialog.height).range(16..=max_side).suffix(" px"));
                     ui.end_row();
                 });
                 ui.horizontal_wrapped(|ui| {
                     for (name, w, h) in [
-                        ("Cuadrado 2048", 2048, 2048),
+                        (tr("Cuadrado 2048", "Square 2048"), 2048, 2048),
                         ("Full HD", 1920, 1080),
                         ("4K", 3840, 2160),
-                        ("A4 300 ppp", 2480, 3508),
+                        (tr("A4 300 ppp", "A4 300 dpi"), 2480, 3508),
                     ] {
                         if ui.small_button(name).clicked() {
                             dialog.width = w.min(max_side);
@@ -4889,8 +4941,8 @@ impl SharkPaintApp {
                 });
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    create = widgets::button(ui, "Crear", ButtonKind::Primary, true).clicked();
-                    cancel = widgets::button(ui, "Cancelar", ButtonKind::Plain, true).clicked();
+                    create = widgets::button(ui, tr("Crear", "Create"), ButtonKind::Primary, true).clicked();
+                    cancel = widgets::button(ui, tr("Cancelar", "Cancel"), ButtonKind::Plain, true).clicked();
                 });
         });
         cancel |= dismissed;
@@ -4907,9 +4959,9 @@ impl SharkPaintApp {
     fn export_png(&mut self) {
         self.doc.end_stroke();
         let Some(mut path) = rfd::FileDialog::new()
-            .set_title("Exportar PNG")
-            .add_filter("Imagen PNG", &["png"])
-            .set_file_name("dibujo.png")
+            .set_title(tr("Exportar PNG", "Export PNG"))
+            .add_filter(tr("Imagen PNG", "PNG image"), &["png"])
+            .set_file_name(tr("dibujo.png", "drawing.png"))
             .save_file()
         else {
             return;
@@ -4919,8 +4971,8 @@ impl SharkPaintApp {
         }
         let rgba = self.doc.render_rgba8(self.doc.bounds());
         self.status = match write_png(&path, self.doc.width as u32, self.doc.height as u32, &rgba) {
-            Ok(()) => format!("Exportado: {}", path.display()),
-            Err(e) => format!("No se pudo exportar: {e}"),
+            Ok(()) => trfmt!("Exportado: {}", "Exported: {}", path.display()),
+            Err(e) => trfmt!("No se pudo exportar: {e}", "Could not export: {e}"),
         };
     }
 
@@ -4931,10 +4983,10 @@ impl SharkPaintApp {
             .path
             .as_ref()
             .and_then(|p| p.file_stem())
-            .map_or("dibujo".to_owned(), |n| n.to_string_lossy().into_owned());
+            .map_or(tr("dibujo", "drawing").to_owned(), |n| n.to_string_lossy().into_owned());
         let Some(mut path) = rfd::FileDialog::new()
-            .set_title("Exportar como documento .psd")
-            .add_filter("Documento .psd", &["psd"])
+            .set_title(tr("Exportar como documento .psd", "Export as a .psd document"))
+            .add_filter(tr("Documento .psd", ".psd document"), &["psd"])
             .set_file_name(format!("{name}.psd"))
             .save_file()
         else {
@@ -4949,8 +5001,8 @@ impl SharkPaintApp {
             std::io::Write::flush(&mut file)
         });
         self.status = match written {
-            Ok(()) => format!("Exportado: {}", path.display()),
-            Err(e) => format!("No se pudo exportar: {e}"),
+            Ok(()) => trfmt!("Exportado: {}", "Exported: {}", path.display()),
+            Err(e) => trfmt!("No se pudo exportar: {e}", "Could not export: {e}"),
         };
     }
 
@@ -5015,14 +5067,14 @@ impl SharkPaintApp {
             }
             Command::CropToSelection => {
                 if self.doc.crop_to_selection() {
-                    self.after_canvas_change("Lienzo recortado a la selección.");
+                    self.after_canvas_change(tr("Lienzo recortado a la selección.", "Canvas cropped to the selection."));
                 } else {
-                    self.status = "Selecciona primero la zona que quieres conservar.".into();
+                    self.status = tr("Selecciona primero la zona que quieres conservar.", "First select the area you want to keep.").into();
                 }
             }
             Command::FlipCanvas(horizontal) => {
                 self.doc.flip_canvas(horizontal);
-                self.status = "Lienzo volteado.".into();
+                self.status = tr("Lienzo volteado.", "Canvas flipped.").into();
             }
             Command::ToggleBrushWindow => self.brush_window_open = !self.brush_window_open,
             Command::ToggleReferences => self.refs_open = !self.refs_open,
@@ -5040,9 +5092,9 @@ impl SharkPaintApp {
             Command::DeleteSelected => self.doc.clear_selection_contents(),
             Command::FlipContents(horizontal) => {
                 if self.doc.active_is_text() {
-                    self.status = "Es una capa de texto: conviértela en imagen (menú Capa) para voltearla.".into();
+                    self.status = tr("Es una capa de texto: conviértela en imagen (menú Capa) para voltearla.", "It is a text layer: convert it to an image (Layer menu) to flip it.").into();
                 } else if self.doc.active().mask.is_some() {
-                    self.status = "La capa tiene una máscara: aplícala o elimínala (menú Capa → Máscara) antes de voltearla.".into();
+                    self.status = tr("La capa tiene una máscara: aplícala o elimínala (menú Capa → Máscara) antes de voltearla.", "The layer has a mask: apply it or delete it (Layer → Mask menu) before flipping it.").into();
                 } else {
                     self.doc.flip(horizontal);
                 }
@@ -5053,20 +5105,20 @@ impl SharkPaintApp {
                     self.mask_editing = true;
                     self.active_group = None;
                     self.status = if selected {
-                        "Máscara creada desde la selección: lo de fuera queda oculto. El borrador oculta más y el pincel vuelve a mostrar.".into()
+                        tr("Máscara creada desde la selección: lo de fuera queda oculto. El borrador oculta más y el pincel vuelve a mostrar.", "Mask made from the selection: what is outside is hidden. The eraser hides more and the brush shows again.").into()
                     } else {
-                        "Máscara añadida. Con ella elegida, el borrador oculta y el pincel vuelve a mostrar, sin borrar nada.".into()
+                        tr("Máscara añadida. Con ella elegida, el borrador oculta y el pincel vuelve a mostrar, sin borrar nada.", "Mask added. With it chosen, the eraser hides and the brush shows again, without erasing anything.").into()
                     };
                 }
             }
             Command::MaskRemove => {
                 if self.doc.remove_mask() {
-                    self.status = "Máscara eliminada: la capa se ve entera otra vez.".into();
+                    self.status = tr("Máscara eliminada: la capa se ve entera otra vez.", "Mask deleted: the whole layer shows again.").into();
                 }
             }
             Command::MaskApply => {
                 if self.doc.apply_mask() {
-                    self.status = "Máscara aplicada: lo que ocultaba se ha borrado de la capa.".into();
+                    self.status = tr("Máscara aplicada: lo que ocultaba se ha borrado de la capa.", "Mask applied: what it hid has been erased from the layer.").into();
                 }
             }
             Command::MaskInvert => {
@@ -5079,7 +5131,7 @@ impl SharkPaintApp {
             Command::RasterizeText => {
                 if self.doc.rasterize_text(self.doc.active_layer()) {
                     self.text_anchor = None;
-                    self.status = "La capa de texto es ahora una imagen.".into();
+                    self.status = tr("La capa de texto es ahora una imagen.", "The text layer is now an image.").into();
                 }
             }
             Command::Fullscreen => {

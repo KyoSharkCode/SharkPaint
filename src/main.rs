@@ -25,6 +25,8 @@ fn identify() {
 fn main() -> eframe::Result {
     #[cfg(windows)]
     identify();
+    // Before anything is named: the first layer, the brushes of a new library.
+    sharkpaint::i18n::set_language(settings::Settings::load().language.language());
     // A project path as the first argument opens it (e.g. "Abrir con" in Explorer).
     let open_path = std::env::args_os().nth(1).map(std::path::PathBuf::from);
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icons/sharkpaint.png"))

@@ -7,11 +7,43 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use sharkpaint::i18n::{self, Language};
+
 /// Minutes between automatic saves of the project unless the user says otherwise.
 pub const DEFAULT_AUTOSAVE_MINUTES: u32 = 5;
 
+/// The language the user chose for the interface.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LanguageChoice {
+    /// The one of the system.
+    #[default]
+    Auto,
+    Spanish,
+    English,
+}
+
+impl LanguageChoice {
+    pub fn language(self) -> Language {
+        match self {
+            LanguageChoice::Auto => i18n::system_language(),
+            LanguageChoice::Spanish => Language::Spanish,
+            LanguageChoice::English => Language::English,
+        }
+    }
+
+    fn code(self) -> &'static str {
+        match self {
+            LanguageChoice::Auto => "auto",
+            LanguageChoice::Spanish => "es",
+            LanguageChoice::English => "en",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
+    /// The language of the interface.
+    pub language: LanguageChoice,
     /// Colours the user saved.
     pub palette: Vec<[u8; 3]>,
     /// Colours used lately, most recent first.
@@ -30,6 +62,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Settings {
+            language: LanguageChoice::Auto,
             palette: Vec::new(),
             recent: Vec::new(),
             tool_keys: Vec::new(),
@@ -137,6 +170,7 @@ impl Settings {
             self.fold_color,
             self.fold_properties
         );
+        text.push_str(&format!("idioma={}\n", self.language.code()));
         for (tool, key) in &self.tool_keys {
             text.push_str(&format!("tecla.{tool}={key}\n"));
         }
@@ -154,6 +188,13 @@ impl Settings {
                 "autoguardado" => {
                     if let Ok(minutes) = value.trim().parse::<u32>() {
                         settings.autosave_minutes = minutes.min(120);
+                    }
+                }
+                "idioma" => {
+                    settings.language = match value.trim() {
+                        "es" => LanguageChoice::Spanish,
+                        "en" => LanguageChoice::English,
+                        _ => LanguageChoice::Auto,
                     }
                 }
                 "plegado.color" => settings.fold_color = value.trim() == "true",
@@ -189,6 +230,7 @@ mod tests {
     #[test]
     fn settings_round_trip_and_tolerate_junk() {
         let settings = Settings {
+            language: LanguageChoice::English,
             palette: vec![[255, 0, 128], [1, 2, 3]],
             recent: vec![[0, 0, 0]],
             tool_keys: vec![("pincel".into(), "B".into()), ("borrador".into(), "X".into())],
@@ -206,6 +248,10 @@ mod tests {
         assert_eq!(Settings::from_text("").autosave_minutes, DEFAULT_AUTOSAVE_MINUTES);
         assert_eq!(Settings::from_text("autoguardado=0\n").autosave_minutes, 0);
         assert_eq!(Settings::from_text("autoguardado=pronto\n").autosave_minutes, DEFAULT_AUTOSAVE_MINUTES);
+        // The language is the system's unless one was chosen.
+        assert_eq!(Settings::from_text("").language, LanguageChoice::Auto);
+        assert_eq!(Settings::from_text("idioma=es\n").language, LanguageChoice::Spanish);
+        assert_eq!(Settings::from_text("idioma=klingon\n").language, LanguageChoice::Auto);
         // Panels are shown unless they were left folded.
         assert!(!Settings::from_text("").fold_color && !Settings::from_text("plegado.color=quizá\n").fold_color);
         assert!(Settings::from_text("plegado.propiedades=true\n").fold_properties);

@@ -17,6 +17,7 @@
 //! two marker layers: a hidden divider below and, above, a heading that holds
 //! the group's own settings. Groups inside groups are runs inside runs.
 
+use crate::i18n::tr;
 use std::io::{self, Read, Write};
 use std::sync::Arc;
 
@@ -63,7 +64,7 @@ struct Reader<'a> {
 
 impl<'a> Reader<'a> {
     fn take(&mut self, n: usize) -> io::Result<&'a [u8]> {
-        let end = self.at.checked_add(n).filter(|&end| end <= self.data.len()).ok_or_else(|| invalid("el archivo está incompleto"))?;
+        let end = self.at.checked_add(n).filter(|&end| end <= self.data.len()).ok_or_else(|| invalid(tr("el archivo está incompleto", "the file is incomplete")))?;
         let bytes = &self.data[self.at..end];
         self.at = end;
         Ok(bytes)
@@ -115,12 +116,12 @@ struct Record {
 pub fn read_psd(data: &[u8]) -> io::Result<Document> {
     let mut r = Reader { data, at: 0 };
     if r.take(4).ok() != Some(b"8BPS") {
-        return Err(invalid("no es un documento .psd"));
+        return Err(invalid(tr("no es un documento .psd", "it is not a .psd document")));
     }
     match r.u16()? {
         1 => {}
-        2 => return Err(invalid("los documentos grandes (.psb) no se pueden abrir")),
-        _ => return Err(invalid("versión de documento desconocida")),
+        2 => return Err(invalid(tr("los documentos grandes (.psb) no se pueden abrir", "large documents (.psb) cannot be opened"))),
+        _ => return Err(invalid(tr("versión de documento desconocida", "unknown document version"))),
     }
     r.take(6)?;
     let channels = r.u16()? as usize;
@@ -128,16 +129,16 @@ pub fn read_psd(data: &[u8]) -> io::Result<Document> {
     let depth = r.u16()?;
     let mode = r.u16()?;
     if width == 0 || height == 0 || width > MAX_SIDE || height > MAX_SIDE {
-        return Err(invalid("tamaño de lienzo no válido"));
+        return Err(invalid(tr("tamaño de lienzo no válido", "invalid canvas size")));
     }
     if depth != 8 && depth != 16 {
-        return Err(invalid("solo se abren documentos de 8 o 16 bits por canal"));
+        return Err(invalid(tr("solo se abren documentos de 8 o 16 bits por canal", "only documents with 8 or 16 bits per channel can be opened")));
     }
     let grey = match mode {
         3 => false,
         1 => true,
-        4 => return Err(invalid("los documentos CMYK no se pueden abrir; conviértelo a RGB")),
-        _ => return Err(invalid("solo se abren documentos RGB o en escala de grises")),
+        4 => return Err(invalid(tr("los documentos CMYK no se pueden abrir; conviértelo a RGB", "CMYK documents cannot be opened; convert it to RGB"))),
+        _ => return Err(invalid(tr("solo se abren documentos RGB o en escala de grises", "only RGB or greyscale documents can be opened"))),
     };
     let (width, height) = (width as usize, height as usize);
     let bytes = (depth / 8) as usize;
@@ -175,13 +176,13 @@ pub fn read_psd(data: &[u8]) -> io::Result<Document> {
 
     if layers.is_empty() {
         // A flattened document: the picture itself is the only layer.
-        let mut layer = Layer::new(width, height, "Fondo");
+        let mut layer = Layer::new(width, height, tr("Fondo", "Background"));
         let compression = r.u16()?;
         let rows = channels * height;
         let lengths: Vec<usize> = match compression {
             0 => Vec::new(),
             1 => (0..rows).map(|_| r.u16().map(|n| n as usize)).collect::<io::Result<_>>()?,
-            _ => return Err(invalid("compresión de imagen no admitida")),
+            _ => return Err(invalid(tr("compresión de imagen no admitida", "unsupported image compression"))),
         };
         let mut planes: Vec<Vec<u8>> = Vec::new();
         for channel in 0..channels.min(if grey { 1 } else { 3 }) {
@@ -196,7 +197,7 @@ pub fn read_psd(data: &[u8]) -> io::Result<Document> {
             planes.push(plane);
         }
         if planes.is_empty() {
-            return Err(invalid("el documento no tiene imagen"));
+            return Err(invalid(tr("el documento no tiene imagen", "the document has no image")));
         }
         let pick = |c: usize| planes.get(c).unwrap_or(&planes[0]);
         put_pixels(&mut layer, IRect::new(0, 0, width as i32, height as i32), pick(0), pick(1), pick(2), None);
@@ -255,7 +256,7 @@ fn read_layers(
             channels.push((r.i16()?, r.u32()? as usize));
         }
         if r.take(4)? != b"8BIM" {
-            return Err(invalid("lista de capas dañada"));
+            return Err(invalid(tr("lista de capas dañada", "damaged list of layers")));
         }
         let blend_key = r.take(4)?;
         let opacity = r.u8()? as f32 / 255.0;
@@ -302,7 +303,7 @@ fn read_layers(
         let rect = IRect::new(left, top, right, bottom);
         let sane = |v: i32| (-(1 << 20)..(1 << 20)).contains(&v);
         if ![top, left, bottom, right].into_iter().all(sane) {
-            return Err(invalid("medidas de capa no válidas"));
+            return Err(invalid(tr("medidas de capa no válidas", "invalid layer size")));
         }
         let heading_key = section_key.unwrap_or(blend_key);
         records.push(Record {
@@ -421,7 +422,7 @@ fn channel(stored: &[u8], width: usize, height: usize, bytes: usize) -> io::Resu
             }
             out
         }
-        _ => return Err(invalid("compresión de capa desconocida")),
+        _ => return Err(invalid(tr("compresión de capa desconocida", "unknown layer compression"))),
     };
     Ok(raw.chunks_exact(bytes).map(|sample| sample[0]).collect())
 }

@@ -11,10 +11,16 @@
 <link href="https://fonts.googleapis.com/css2?family=Cherry+Bomb+One&family=Fredoka:wght@600;700&family=M+PLUS+Rounded+1c:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="texto.css">
 </head>
-<body>
+<body data-titulo-es="SharkPaint · Privacidad" data-titulo-en="SharkPaint · Privacy">
 <!-- El mismo texto que PRIVACIDAD.md en el repositorio: cambiar los dos a la vez. -->
+<nav class="idioma" aria-label="Idioma / Language">
+  <button type="button" data-idioma="es" aria-pressed="true">ES</button>
+  <button type="button" data-idioma="en" aria-pressed="false">EN</button>
+</nav>
 <main>
-  <a class="volver" href="./"><img src="icono.png" alt=""> SharkPaint</a>
+  <a class="volver enlace-idioma" href="./"><img src="icono.png" alt=""> SharkPaint</a>
+
+  <div class="es">
   <h1>Política de privacidad</h1>
   <p class="fecha">Última actualización: 20 de diciembre de 2026</p>
 
@@ -68,21 +74,52 @@
     <p>Si esta política cambia, se actualizará aquí y en el repositorio, con su fecha. Para cualquier
       duda, abre un <i>issue</i> en
       <a href="https://github.com/KyoSharkCode/SharkPaint/issues">GitHub</a>.</p>
-
-    <h2 lang="en">In English</h2>
-    <div lang="en">
-      <p><b>In short:</b> SharkPaint does not collect any data about you. It has no accounts, ads, usage
-        statistics or telemetry, and it never connects to the internet.</p>
-      <p><b>What is kept on your computer:</b> your drawings, wherever you save them; your settings, your
-        brush library, the tips you import and a recovery copy of the open drawing, in
-        <code>%APPDATA%\KyoSumiVT\SharkPaint</code> (up to version 0.2.0, <code>%APPDATA%\SharkPaint</code>:
-        a newer version moves it to its new place). For the text tool it reads the list of fonts installed on
-        your computer, which does not leave it. This page is hosted on GitHub Pages, asks GitHub for the
-        latest version and loads its fonts from Google Fonts, with no cookies or analytics of its own.</p>
-    </div>
+  </div>
   </div>
 
-  <footer>© 2026 KyoSumiVT · <a href="./">Descargar SharkPaint</a> · <a href="firma.html">Firma del código</a></footer>
+  <div class="en">
+  <h1>Privacy policy</h1>
+  <p class="fecha">Last updated: December 20, 2026</p>
+
+  <div class="tarjeta">
+    <h2>In short</h2>
+    <p class="resumen"><b>SharkPaint does not collect any data about you.</b> It has no accounts, ads, usage statistics or telemetry. Your drawings and what it keeps stay on your computer.</p>
+
+    <h2>What SharkPaint does not do</h2>
+    <ul>
+      <li>It does not send your drawings, your brushes or how you use the application anywhere.</li>
+      <li>It does not collect usage statistics, crash reports or identifiers of your computer.</li>
+      <li>It does not use cookies, ads or analytics services.</li>
+    </ul>
+
+    <h2>When it connects to the internet</h2>
+    <p><b>Never.</b> SharkPaint makes no connections: it does not look for versions, download anything or send anything. To update it, download the new version from its page or let SharkTools do it. The links in "About" (the code, bug reports and licences) open in your browser, and only if you click them.</p>
+
+    <h2>What is kept on your computer</h2>
+    <ul>
+      <li><b>Your drawings</b>, wherever you choose when you save them. If the drawing already has a file and you leave autosave on, SharkPaint saves it by itself to that same file.</li>
+      <li><b>Your settings</b> (colour palette, recent colours, shortcuts and preferences), <b>your brush library</b> and <b>the tips you import</b>, in <code>%APPDATA%\KyoSumiVT\SharkPaint</code>.</li>
+      <li><b>A recovery copy</b> of the open drawing, in that same folder, so it is not lost if the application closes unexpectedly. It is deleted when you save or close normally.</li>
+    </ul>
+    <p>Up to version 0.2.0 that folder was <code>%APPDATA%\SharkPaint</code>. When a newer version opens, SharkPaint takes it whole to its new place; if it cannot be moved, it is copied and the old one stays where it was.</p>
+    <p>For the text tool, SharkPaint reads the list of fonts installed on your computer. It does not leave it.</p>
+    <p>To delete everything, uninstall SharkPaint and delete that folder. Your drawings are not touched.</p>
+
+    <h2>The download page</h2>
+    <p>The download page (this site) is hosted on GitHub Pages, asks GitHub for the latest version and loads its fonts from Google Fonts. It uses no cookies or statistics of its own.</p>
+    <p>In those connections, GitHub and Google receive what any website you visit receives: your IP address and technical details of the request. What they do with that data is governed by their own privacy policies:</p>
+    <ul>
+      <li>GitHub: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement</a></li>
+      <li>Google: <a href="https://policies.google.com/privacy">https://policies.google.com/privacy</a></li>
+    </ul>
+
+    <h2>Changes and contact</h2>
+    <p>If this policy changes, it will be updated here and on the download page, with its date. For any question, open an <i>issue</i> at <a href="https://github.com/KyoSharkCode/SharkPaint/issues">https://github.com/KyoSharkCode/SharkPaint/issues</a>.</p>
+  </div>
+  </div>
+
+  <footer>© 2026 KyoSumiVT · <a class="enlace-idioma" href="./"><span class="es">Descargar SharkPaint</span><span class="en">Download SharkPaint</span></a> · <a class="enlace-idioma" href="firma.html"><span class="es">Firma del código</span><span class="en">Code signing</span></a></footer>
 </main>
+<script src="idioma.js"></script>
 </body>
 </html>

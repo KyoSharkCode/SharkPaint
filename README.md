@@ -64,6 +64,8 @@ día. Lo que viene en las próximas versiones está en la [hoja de ruta](docs/RO
   copia de recuperación tras un cierre inesperado y aviso antes de descartar cambios.
 - **A tu medida:** atajos de herramientas configurables, paneles que se pliegan y una
   interfaz que se adapta a pantallas pequeñas, como la de una tableta con pantalla.
+- **En español y en inglés:** la aplicación, el instalador y la página de descarga. Se abre
+  en el idioma de Windows y se cambia en Editar → Preferencias.
 
 ### Atajos
 
@@ -173,6 +175,8 @@ en [CLAUDE.md](CLAUDE.md).
   medidas.
 - `src/widgets.rs`: los controles de la familia (botones, pestañas, interruptores,
   diálogos) y los propios de SharkPaint (deslizador, botones de icono).
+- `src/i18n.rs`: los idiomas (español e inglés). Cada texto se escribe en los dos con
+  `tr("…", "…")`, o con `trfmt!` cuando lleva valores dentro.
 - `src/engine/tools.rs`: relleno, difuminar, mover y transformar capa, insertar imágenes.
 - `src/engine/shapes.rs`, `src/engine/text.rs`: formas básicas y texto.
 - `src/engine/psd.rs`, `src/engine/abr.rs`: documentos `.psd` y pinceles `.abr`.
@@ -193,7 +197,8 @@ en [CLAUDE.md](CLAUDE.md).
 
 La integración continua compila el instalador (`installer/SharkPaint.iss`, que asocia
 los `.spaint`) y el `.zip` portable, y los publica en GitHub Releases. La página de
-descarga (`web/`, publicada en GitHub Pages) muestra siempre la última versión.
+descarga (`web/`, publicada en GitHub Pages) muestra siempre la última versión, en español
+o en inglés (`web/idioma.js`).
 
 ## Licencia
 
