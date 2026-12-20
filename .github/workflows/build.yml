@@ -9,6 +9,17 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Las pruebas del motor de dibujo no necesitan Windows.
+  linux:
+    name: Linux (pruebas)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests
+        run: cargo test
+
   windows:
     name: Windows
     runs-on: windows-latest
@@ -18,6 +29,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about
 
       - name: Tests
         run: cargo test --release
@@ -25,12 +39,17 @@ jobs:
       - name: Compilar
         run: cargo build --release
 
-      # La carpeta que se reparte: el ejecutable y sus textos legales.
+      # La carpeta que se reparte: el ejecutable y sus textos legales, con las licencias
+      # de las bibliotecas de Rust que lleva dentro (cargo about, ver about.toml).
       - name: Empaquetar
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force dist\SharkPaint | Out-Null
-          Copy-Item target\release\SharkPaint.exe, LICENSE, MARCA.md dist\SharkPaint\
+          $carpeta = "dist\SharkPaint"
+          New-Item -ItemType Directory -Force "$carpeta\licenses" | Out-Null
+          Copy-Item target\release\SharkPaint.exe, LICENSE, MARCA.md, PRIVACIDAD.md $carpeta
+          Copy-Item licenses\* "$carpeta\licenses"
+          cargo about generate --fail tools\licencias\crates.hbs -o "$carpeta\licenses\crates-rust.html"
+          if ($LASTEXITCODE -ne 0) { throw "No se pudieron reunir las licencias de las bibliotecas de Rust" }
 
       - name: Subir ejecutable
         uses: actions/upload-artifact@v4

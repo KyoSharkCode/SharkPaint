@@ -1,99 +1,71 @@
 # SharkPaint
 
-Aplicación nativa de dibujo y pintura digital para Windows, escrita en Rust.
-No usa navegador embebido: se compila a un único `SharkPaint.exe`.
+Aplicación de dibujo y pintura digital para Windows, gratuita y de código abierto: capas,
+pinceles sensibles a la presión del lápiz, máscaras y mezcla de color. Es nativa, sin
+navegador embebido.
 
-Se descarga desde <https://kyosharkcode.github.io/SharkPaint/>, o junto con las demás
-aplicaciones Shark desde [SharkTools](https://kyosharkcode.github.io/SharkTools/), que
-las instala y las mantiene al día.
+**[Descargar](https://kyosharkcode.github.io/SharkPaint/)** ·
+[Todas las versiones](https://github.com/KyoSharkCode/SharkPaint/releases) ·
+[Reportar un error o proponer una idea](https://github.com/KyoSharkCode/SharkPaint/issues)
 
-## Estado actual
+Forma parte de la familia de apps Shark: se descarga por separado o junto a las demás desde
+[SharkTools](https://kyosharkcode.github.io/SharkTools/), que las instala y las mantiene al
+día. Lo que viene en las próximas versiones está en la [hoja de ruta](docs/ROADMAP.md).
 
-- Lienzo con zoom, desplazamiento, rotación y volteo horizontal.
-- Pincel con sensibilidad a la presión del lápiz (tamaño y flujo).
-- Diecinueve pinceles iniciales, de punta redonda (Lápiz, Tinta, Pluma, Marcador,
-  Aerógrafo, Caligrafía, Pastel, Crayón), con forma (Carboncillo, Cabello, Pincel
-  seco, Tiza, Salpicadura, Hojas, Estrellas) y de mezcla (Óleo, Acuarela,
-  Difuminador, Dedo).
-- Mezcla de color: el pincel puede recoger el color del lienzo y arrastrarlo, desde
-  una pintura que se funde con la de debajo hasta un difuminador que no añade color.
-- Textura de papel: cuatro papeles (fino, rugoso, de acuarela y lienzo) cuyo grano
-  aparece según la presión del lápiz.
-- Editor de pinceles con muestra del trazo: tamaño, opacidad, flujo, dureza,
-  espaciado, suavizado del trazo, forma de la punta, ángulo, redondez, dispersión,
-  variación al azar, textura de papel y mezcla de color. La biblioteca muestra cada
-  pincel con su trazo, agrupado por categorías y con buscador. Los pinceles propios se guardan en una biblioteca.
-- Puntas importadas: cualquier imagen sirve como punta de pincel.
-- Documentos de Photoshop (`.psd`): abrir y exportar con capas, grupos, modos de fusión,
-  opacidad, visibilidad y recorte (sin máscaras, capas de ajuste ni efectos).
-- Pinceles de Photoshop: importa archivos `.abr`, tanto los pinceles con imagen como
-  los redondos (nombre, tamaño, dureza, espaciado, ángulo, redondez y si la presión
-  controla el tamaño o el flujo). El resto de dinámicas de Photoshop no se trasladan.
-- Capas y grupos se reordenan arrastrándolos en la lista.
-- Selección de varias capas: `Ctrl` + clic añade o quita una capa o un grupo, `Mayús` +
-  clic toma todo un tramo. Lo seleccionado se arrastra junto y, con clic derecho, se
-  agrupa en una carpeta conservando su orden, se duplica, se combina en una sola capa o
-  se elimina. Un grupo también se duplica o se combina entero.
-- Capas de referencia: el relleno y la varita mágica pueden guiarse solo por las capas
-  marcadas como referencia (el lineart), por la capa actual o por todas.
-- Máscaras de capa: ocultan partes de una capa sin borrarlas; el borrador oculta y
-  el pincel vuelve a mostrar. Se crean vacías o desde la selección.
-- Grupos de capas: carpetas que se ocultan, se atenúan, se pliegan y se mueven juntas,
-  con modo de fusión propio. Un grupo puede guardar otros grupos, en varios niveles.
-- Modo de fusión del pincel: el trazo puede multiplicar, aclarar, superponer, etc.
-  sobre lo que ya hay en la capa.
-- Capas: crear, duplicar, reordenar, fusionar y eliminar; opacidad, visibilidad,
-  bloqueo de transparencia y modos de fusión (Normal, Multiplicar, Trama, Superponer,
-  Oscurecer, Aclarar y Sumar). Cada capa muestra una miniatura de su contenido.
-- Máscaras de recorte: una capa puede mostrarse solo donde la de debajo tiene dibujo.
-- Copiar, cortar y pegar la selección o la capa (`Ctrl+C`, `Ctrl+X`, `Ctrl+V`).
-- Herramientas: borrador, difuminar, relleno (con tolerancia y detección de líneas en
-  todas las capas), cuentagotas, mover capa y transformar (escalar y rotar con una
-  caja sobre el lienzo).
-- Selección rectangular, elíptica, de forma libre o por color (varita mágica), que se
-  puede sumar, restar, intersecar e invertir: pintar, borrar, rellenar, transformar y
-  voltear afectan solo a lo seleccionado. Los cambios de selección se deshacen.
-- Voltear la capa o la selección, en horizontal y en vertical.
-- Lienzo: cambiar su tamaño, redimensionar la imagen, recortar a la selección y
-  voltear todas las capas a la vez.
-- Formas: líneas, rectángulos, elipses, estrellas, corazones, flechas (sencillas y
-  dobles) y X, rellenas o de contorno.
-- Suavizado del trazo: la línea sigue al lápiz con un poco de retraso para estabilizar
+## Qué hace
+
+- **Pinceles con presión:** el lápiz de tu tableta controla el tamaño y el flujo. Diecinueve
+  pinceles para empezar, de punta redonda (Lápiz, Tinta, Pluma, Marcador, Aerógrafo,
+  Caligrafía, Pastel, Crayón), con forma (Carboncillo, Cabello, Pincel seco, Tiza,
+  Salpicadura, Hojas, Estrellas) y de mezcla (Óleo, Acuarela, Difuminador, Dedo).
+- **Editor y biblioteca de pinceles:** tamaño, opacidad, flujo, dureza, espaciado, suavizado
+  del trazo, forma de la punta, ángulo, redondez, dispersión, variación al azar y modo de
+  fusión, con una muestra del trazo. Tus pinceles se guardan en una biblioteca con
+  categorías y buscador.
+- **Mezcla de color y textura de papel:** el pincel puede recoger el color del lienzo y
+  arrastrarlo, y cuatro papeles (fino, rugoso, de acuarela y lienzo) dejan ver su grano
+  según la presión.
+- **Puntas y pinceles de fuera:** cualquier imagen sirve como punta, y se importan pinceles
+  `.abr`, tanto los que llevan imagen como los redondos (nombre, tamaño, dureza, espaciado,
+  ángulo, redondez y si la presión controla el tamaño o el flujo).
+- **Suavizado del trazo:** la línea sigue al lápiz con un poco de retraso para estabilizar
   el pulso, igual a cualquier zoom y con cualquier tableta.
-- Cursor propio de cada herramienta sobre el lienzo.
-- La interfaz se adapta a pantallas bajas (como la de una tableta con pantalla): el selector
-  de color cede sitio a la lista de capas, el panel de color y los ajustes de la capa se
-  pliegan, y lo que aun así no quepa se desplaza.
-- Aspecto compartido con SharkCut: tema «Marea Profunda», con paneles en tarjetas, acento
-  turquesa y la tipografía del sistema.
-- Texto con la fuente incluida o las instaladas en el equipo, en capas de texto que
-  se pueden reescribir hasta que se convierten en imagen.
-- Navegador (`F7`, pestaña junto al color): miniatura del lienzo completo que marca la zona visible;
-  un toque lleva la vista a ese punto, y tiene controles de zoom y rotación.
-- Panel de referencias (`F6`): imágenes de consulta en una ventana aparte, con zoom
-  propio y cuentagotas. Se guardan con el proyecto y nunca se exportan.
-- Autoguardado: el proyecto se guarda solo en su archivo cada cierto tiempo (a elegir
-  en Preferencias), además de la copia de recuperación ante cierres inesperados.
-- Insertar imágenes (PNG, JPEG, WebP, BMP, GIF) como capa nueva: desde un archivo,
-  pegando con `Ctrl+V` o arrastrando el archivo a la ventana.
-- Simetría (menú Simetría): los trazos se repiten en espejo respecto a un eje vertical,
-  uno horizontal o los dos, colocados donde haga falta.
-- Paleta de colores guardados e historial de colores recientes.
-- Autoguardado: tras un cierre inesperado, ofrece recuperar el dibujo.
-- Atajos de herramientas configurables (Editar → Preferencias).
-- Deshacer y rehacer (200 pasos, incluidos los cambios de capas).
-- Gestos táctiles con dos dedos: mover, rotar y hacer zoom.
-- Proyectos en formato propio (`.spaint`) que conservan la precisión completa del
-  dibujo, y exportación a PNG.
-- Aviso antes de descartar cambios sin guardar.
+- **Capas:** crear, duplicar, reordenar arrastrando, combinar y eliminar; opacidad,
+  visibilidad, bloqueo de transparencia y modos de fusión (Normal, Multiplicar, Trama,
+  Superponer, Oscurecer, Aclarar y Sumar). Cada capa muestra una miniatura.
+- **Grupos de capas:** carpetas que se ocultan, se atenúan, se pliegan y se mueven juntas,
+  con modo de fusión propio y con otros grupos dentro, en varios niveles.
+- **Varias capas a la vez:** `Ctrl` + clic añade o quita una capa o un grupo y `Mayús` + clic
+  toma un tramo. Lo seleccionado se arrastra junto y, con clic derecho, se agrupa en una
+  carpeta, se duplica, se combina en una sola capa o se elimina.
+- **Máscaras:** de capa (ocultan partes sin borrarlas; el borrador oculta y el pincel
+  vuelve a mostrar) y de recorte (una capa se ve solo donde la de debajo tiene dibujo).
+- **Capas de referencia:** el relleno y la varita mágica pueden guiarse solo por las capas
+  que marques como referencia (el lineart), por la capa actual o por todas.
+- **Herramientas:** borrador, difuminar, relleno con tolerancia, cuentagotas, mover capa y
+  transformar (escalar y rotar con una caja sobre el lienzo), cada una con su cursor.
+- **Selección:** rectangular, elíptica, de forma libre o por color (varita mágica), que se
+  suma, se resta, se interseca y se invierte. Pintar, borrar, rellenar, transformar y
+  voltear afectan solo a lo seleccionado.
+- **Formas y texto:** líneas, rectángulos, elipses, estrellas, corazones, flechas y X,
+  rellenas o de contorno; y texto con la fuente incluida o las instaladas en tu equipo, en
+  capas que se pueden reescribir hasta que las conviertes en imagen.
+- **Lienzo:** zoom, desplazamiento, rotación y volteo de la vista, también con dos dedos;
+  cambiar su tamaño, redimensionar la imagen, recortar a la selección y voltear todas las
+  capas. Simetría en espejo con un eje vertical, uno horizontal o los dos, donde los pongas.
+- **Navegador y referencias:** una miniatura del lienzo completo para moverte de un toque
+  (`F7`) y una ventana aparte para tus imágenes de consulta, con zoom y cuentagotas (`F6`).
+- **Color:** selector, paleta de colores guardados e historial de colores recientes.
+- **Archivos:** proyectos `.spaint` que conservan toda la precisión del dibujo, exportación
+  a PNG, y documentos `.psd` que se abren y se exportan con capas, grupos, modos de fusión,
+  opacidad, visibilidad y recorte (sin máscaras, capas de ajuste ni efectos). Se insertan
+  imágenes PNG, JPEG, WebP, BMP y GIF como capa nueva, también pegando o arrastrando.
+- **Sin sustos:** deshacer y rehacer (200 pasos), autoguardado del proyecto en su archivo,
+  copia de recuperación tras un cierre inesperado y aviso antes de descartar cambios.
+- **A tu medida:** atajos de herramientas configurables, paneles que se pliegan y una
+  interfaz que se adapta a pantallas pequeñas, como la de una tableta con pantalla.
 
-## Pendiente
-
-- Abrir y guardar `.ora` y `.kra`.
-- Importar papeles propios para la textura de los pinceles.
-- Revisar el icono de la aplicación (el pincel actual se mantiene por ahora).
-
-## Atajos
+### Atajos
 
 | Atajo | Acción |
 |---|---|
@@ -127,13 +99,48 @@ las instala y las mantiene al día.
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copiar / Cortar / Pegar (también imágenes de otras aplicaciones) |
 | `Ctrl+N` | Nuevo lienzo |
 
-## Tableta gráfica
+## Requisitos e instalación
 
-La presión se lee mediante Windows Ink. En el panel del controlador de la tableta
-(Wacom, Huion, XP-Pen, etc.) la opción **Windows Ink** debe estar activada. La barra
-de estado muestra la presión en cuanto la aplicación detecta el lápiz.
+Windows 10 u 11 de 64 bits. Descarga `SharkPaint-X.Y.Z-Setup.exe` y ejecútalo; no pide
+permisos de administrador. Si Windows avisa («Windows protegió tu PC»), pulsa
+**Más información → Ejecutar de todas formas**: aún no tiene firma digital.
 
-## Compilar
+SharkPaint aparece en la carpeta **SharkApps** del menú Inicio, junto a las demás apps Shark.
+También hay una versión portable (`SharkPaint-X.Y.Z-Windows.zip`) que no necesita
+instalación.
+
+Para dibujar con presión, activa **Windows Ink** en el panel del controlador de tu tableta.
+La barra de estado muestra la presión en cuanto SharkPaint detecta el lápiz. Con ratón
+también funciona.
+
+## ¿Quién es KyoSumi?
+
+Soy Kyo Sumi, una tiburoncita VTuber 🦈 que hace directos en Twitch y Kick como KyoSumiVT,
+además de videos para YouTube y TikTok. En mis streams hay de todo: League of Legends,
+Zenless Zone Zero, partidas multijugador con la comunidad y los lanzamientos del momento.
+
+Fuera de cámara creo videojuegos y herramientas. Casi todas mis apps nacieron de algo que yo
+misma necesitaba como creadora de contenido y que no encontraba como quería, así que me puse
+a hacerlas. No soy desarrolladora: las ideo, las diseño y las pruebo, y están hechas con
+inteligencia artificial, con la ayuda de Zoe (Claude, de Anthropic). Así nació SharkTools,
+una familia de apps creadas con cariño para que crear sea más fácil, más rápido y más
+divertido.
+
+Cada app se puede descargar por separado o todas juntas en la suite SharkTools. El código es
+abierto: puedes revisarlo y, si algo falla, contármelo en un *issue*. Si quieres saludarme,
+me encuentras en directo como KyoSumiVT. ¡Bienvenid@ a la manada! 💙
+
+## Privacidad
+
+No recoge datos: no hay cuentas, publicidad ni telemetría, y SharkPaint no se conecta a
+internet. Tus dibujos se guardan donde tú elijas; tus ajustes, tus pinceles y la copia de
+recuperación, en `%APPDATA%\SharkPaint`. Todos los detalles, en la
+[política de privacidad](PRIVACIDAD.md).
+
+¿Has encontrado un error o tienes una idea? Mira cómo contarlo en
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Desarrollo
 
 Requiere [Rust](https://rustup.rs).
 
@@ -141,24 +148,16 @@ Requiere [Rust](https://rustup.rs).
 cargo run --release
 ```
 
-El ejecutable queda en `target/release/SharkPaint.exe`. Cada push también genera en
-GitHub Actions el ejecutable (artefacto `SharkPaint-windows-x64`) y el instalador
-(artefacto `SharkPaint-instalador`).
-
-## Publicar una versión
-
-1. Actualizar `version` en `Cargo.toml` y escribir `docs/novedades/<versión>.md`.
-2. Crear y subir la etiqueta `v<versión>` sobre `main`.
-
-La integración continua compila el instalador (`installer/SharkPaint.iss`, que asocia
-los `.spaint`) y el `.zip` portable, y los publica en GitHub Releases. La página de
-descarga (`web/`, publicada en GitHub Pages) muestra siempre la última versión.
-
 ```bash
 cargo test
 ```
 
-## Estructura
+El ejecutable queda en `target/release/SharkPaint.exe`. Cada push también genera en
+GitHub Actions el ejecutable (artefacto `SharkPaint-windows-x64`) y el instalador
+(artefacto `SharkPaint-instalador`). El contexto técnico y las reglas del proyecto están
+en [CLAUDE.md](CLAUDE.md).
+
+### Estructura
 
 - `src/engine/`: motor de pintura (capas en mosaicos, pincel, historial), sin
   dependencias de interfaz.
@@ -168,11 +167,11 @@ cargo test
   por código.
 - `src/settings.rs`: preferencias guardadas entre sesiones y archivo de recuperación.
 - `src/icons.rs`: iconos de la interfaz (trazos vectoriales, mismo estilo que SharkCut).
-- `src/theme.rs`: tema «Marea Profunda», el mismo de SharkCut: colores, tipografía, medidas
-  y los controles propios (deslizador, pestañas, casillas, botones de icono).
+- `src/theme.rs`: tema «Marea Profunda», el de toda la familia: colores, tipografía,
+  medidas y los controles propios (deslizador, pestañas, casillas, botones de icono).
 - `src/engine/tools.rs`: relleno, difuminar, mover y transformar capa, insertar imágenes.
 - `src/engine/shapes.rs`, `src/engine/text.rs`: formas básicas y texto.
-- `src/engine/psd.rs`, `src/engine/abr.rs`: documentos y pinceles de Photoshop.
+- `src/engine/psd.rs`, `src/engine/abr.rs`: documentos `.psd` y pinceles `.abr`.
 - `src/engine/selection.rs`: máscara de selección.
 - `src/engine/project.rs`: formato de archivo de proyecto (documentado en el propio archivo).
 - `examples/muestra.rs`, `examples/puntas.rs`, `examples/papeles.rs`, `examples/mezcla.rs`:
@@ -180,11 +179,25 @@ cargo test
   color sin abrir ventana. `examples/abr.rs` lista y dibuja las puntas de un `.abr`.
   `examples/psd.rs` lista las capas de un `.psd` y lo vuelve a escribir.
 - `tools/icono/generar_icono.py`: genera el icono (`assets/icons/`).
+- `licenses/`, `about.toml`, `tools/licencias/`: licencias de los componentes; la lista de
+  las bibliotecas de Rust se genera al compilar cada versión.
 
-## Licencia y contribuciones
+### Publicar una versión
 
-SharkPaint es software libre bajo la licencia GPL 3.0 (ver [LICENSE](LICENSE)). El
-nombre y el icono tienen su propia política: ver [MARCA.md](MARCA.md).
+1. Actualizar `version` en `Cargo.toml` y escribir `docs/novedades/X.Y.Z.md`.
+2. Crear y subir la etiqueta `vX.Y.Z` sobre `main`.
 
-No se aceptan *pull requests* externos; los reportes de errores y las ideas son
-bienvenidos como *issues*. Ver [CONTRIBUTING.md](CONTRIBUTING.md).
+La integración continua compila el instalador (`installer/SharkPaint.iss`, que asocia
+los `.spaint`) y el `.zip` portable, y los publica en GitHub Releases. La página de
+descarga (`web/`, publicada en GitHub Pages) muestra siempre la última versión.
+
+## Licencia
+
+SharkPaint es software libre bajo la licencia [GPL 3.0](LICENSE). Las licencias de sus
+componentes están en [licenses/](licenses/LEEME.md).
+
+El nombre «SharkPaint», el logotipo y el icono no están cubiertos por la GPL: tienen su
+propia política en [MARCA.md](MARCA.md). No se aceptan *pull requests*; los reportes de
+errores y las ideas son bienvenidos como *issues*.
+
+© 2026 KyoSumiVT

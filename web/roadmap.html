@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SharkPaint · Hoja de ruta</title>
+<meta name="description" content="Hoja de ruta de SharkPaint: qué trae cada próxima versión, qué viene más adelante y qué se ha publicado ya.">
+<link rel="icon" href="icono.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cherry+Bomb+One&family=Fredoka:wght@600;700&family=M+PLUS+Rounded+1c:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="texto.css">
+<style>
+  /* Each version under its number; how big each point is, as a quiet tag. */
+  h3 { font-family: "Fredoka", sans-serif; font-weight: 700; color: var(--perla); font-size: 17px; margin: 20px 0 4px; }
+  .tam { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--abisal); background: var(--espuma); border-radius: 999px; padding: 1px 8px; margin-left: 4px; }
+</style>
+</head>
+<body>
+<!-- Contenido: docs/ROADMAP.md (al cambiarlo, actualizar esta página). -->
+<main>
+  <a class="volver" href="./"><img src="icono.png" alt=""> SharkPaint</a>
+  <h1>Hoja de ruta</h1>
+  <p class="fecha">Última actualización: 20 de diciembre de 2026</p>
+
+  <div class="tarjeta">
+    <h2>Cómo leerla</h2>
+    <p class="resumen">Cada versión sale de pocos puntos. El orden puede cambiar con lo que nos cuenten
+      quienes usan SharkPaint, y lo de «Más adelante» todavía no tiene fecha.</p>
+
+    <h2>Próximas versiones</h2>
+    <h3>0.2.1 · Familia SharkTools</h3>
+    <ul>
+      <li>SharkPaint en español e inglés (la app, el instalador y la web), con el idioma de Windows por defecto y un ajuste para cambiarlo. <span class="tam">Grande</span></li>
+      <li>Igual que el resto de apps Shark: carpeta «SharkApps» en el menú Inicio, interfaz pulida con el tema de la familia, ventana «Acerca de» y documentos al día. <span class="tam">Medio</span></li>
+    </ul>
+    <h3>0.2.2 · Se actualiza sola</h3>
+    <ul>
+      <li>Al abrir, SharkPaint busca si hay una versión nueva, la descarga, la comprueba y la instala. Se puede desactivar. <span class="tam">Medio</span></li>
+    </ul>
+    <h3>0.2.3 · Capas, lo que falta</h3>
+    <ul>
+      <li>Combinar todo lo visible en una capa y acoplar el dibujo entero. <span class="tam">Pequeño</span></li>
+      <li>Bloquear una capa por completo, para no pintar en ella sin querer. <span class="tam">Pequeño</span></li>
+      <li>Ver una capa sola, ocultando las demás de un toque. <span class="tam">Pequeño</span></li>
+      <li>Mandar una capa arriba o abajo del todo; subir, bajar y ocultar varias capas a la vez. <span class="tam">Medio</span></li>
+      <li>Seleccionar varias capas solo con el lápiz, sin teclado. <span class="tam">Pequeño</span></li>
+    </ul>
+    <h3>0.2.4 · Selección y transformación</h3>
+    <ul>
+      <li>Crear una selección con la forma de lo que hay en una capa. <span class="tam">Pequeño</span></li>
+      <li>Transformar y voltear capas con máscara y capas de texto. <span class="tam">Medio</span></li>
+      <li>La lista de capas se desplaza sola al arrastrar una capa hasta el borde. <span class="tam">Pequeño</span></li>
+    </ul>
+    <h3>0.2.5 · Máscaras a fondo</h3>
+    <ul>
+      <li>Relleno, formas y selección sobre la máscara, no solo el pincel y el borrador. <span class="tam">Medio</span></li>
+      <li>Las máscaras viajan en los documentos <code>.psd</code>, al abrir y al exportar. <span class="tam">Medio</span></li>
+    </ul>
+    <h3>0.2.6 · Simetría</h3>
+    <ul>
+      <li>La simetría se guarda con el proyecto. <span class="tam">Pequeño</span></li>
+      <li>Simetría radial, con el número de ejes que elijas. <span class="tam">Medio</span></li>
+    </ul>
+    <h3>0.2.7 · Texto</h3>
+    <ul>
+      <li>Alineación del texto: izquierda, centro y derecha. <span class="tam">Pequeño</span></li>
+      <li>Interlineado y espacio entre letras. <span class="tam">Pequeño</span></li>
+    </ul>
+    <h3>0.2.8 · Pinceles</h3>
+    <ul>
+      <li>Importar papeles propios para la textura de los pinceles. <span class="tam">Medio</span></li>
+      <li>Guardar y cargar tu biblioteca de pinceles, para llevarla a otro equipo. <span class="tam">Pequeño</span></li>
+    </ul>
+    <h3>0.2.9 · Otros formatos</h3>
+    <ul>
+      <li>Abrir y guardar documentos <code>.ora</code>. <span class="tam">Medio</span></li>
+      <li>Abrir documentos <code>.kra</code>. <span class="tam">Grande</span></li>
+    </ul>
+
+    <h2>Más adelante</h2>
+    <ul>
+      <li>Más idiomas, uno a uno: japonés, alemán, coreano y chino.</li>
+      <li>Firma digital, para que Windows no avise al instalar.</li>
+      <li>Revisar el icono de la aplicación.</li>
+    </ul>
+
+    <h2>Ya publicado</h2>
+    <ul>
+      <li><b>0.2.0</b> · Duplicar grupos enteros y varias capas a la vez; combinar varias capas en una.</li>
+      <li><b>0.1.9</b> · Corrección: el panel derecho ya no se ensancha solo en pantallas pequeñas.</li>
+      <li><b>0.1.8</b> · La interfaz se adapta a pantallas bajas; paneles plegables.</li>
+      <li><b>0.1.7</b> · Aspecto compartido con el resto de apps Shark; seleccionar varias capas, agruparlas, moverlas y eliminarlas juntas.</li>
+      <li><b>0.1.6</b> · Suavizado del trazo; estrella, corazón, flechas y X; cursor de cada herramienta; borrador con presión.</li>
+      <li><b>0.1.5</b> · Capas de referencia; autoguardado del proyecto; grupos dentro de grupos; simetría en la barra superior.</li>
+      <li><b>0.1.4</b> · Texto editable; máscaras de capa; simetría con ejes libres; arrastrar capas; tamaño del lienzo.</li>
+      <li><b>0.1.3</b> · Documentos <code>.psd</code>; texto y formas; grupos de capas; navegador; varita mágica; modos de fusión del pincel y de los grupos.</li>
+      <li><b>0.1.2</b> · Pinceles con forma y textura de papel, editor y biblioteca de pinceles, mezcla de color, puntas importadas y pinceles <code>.abr</code>.</li>
+      <li><b>0.1.1</b> · Panel de referencias; copiar y pegar; máscaras de recorte; simetría; paleta y colores recientes; copia de recuperación; atajos configurables.</li>
+      <li><b>0.1.0</b> · Primera versión: lienzo, capas, pinceles con presión y proyectos <code>.spaint</code>.</li>
+    </ul>
+  </div>
+
+  <footer>© 2026 KyoSumiVT · <a href="./">Descargar SharkPaint</a> · <a href="privacidad.html">Privacidad</a></footer>
+</main>
+</body>
+</html>

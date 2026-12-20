@@ -1,0 +1,73 @@
+# SharkPaint
+
+Aplicación de dibujo y pintura digital de la familia de apps Shark de KyoSumiVT para
+Windows: capas, pinceles sensibles a la presión del lápiz, máscaras y mezcla de color.
+Gratuita y libre (GPL 3.0).
+
+Las reglas comunes de la familia están en las skills **sharktools-familia** y
+**sharktools-diseno**: mandan sobre este archivo. Si algo de aquí las contradice, se
+corrige aquí.
+
+## Stack
+- Rust (edición 2021), interfaz con egui/eframe (wgpu). Un único `SharkPaint.exe`, sin
+  navegador embebido.
+- No se conecta a internet. Sin cuentas ni telemetría.
+- Pruebas: `cargo test`. El motor se prueba sin ventana (`tests/engine.rs`).
+
+## Arquitectura (src/)
+- `engine/`: el motor de pintura, sin nada de interfaz (se usa como biblioteca en las
+  pruebas y en `examples/`).
+  - `layer.rs`: capas en mosaicos de 64 × 64, RGBA premultiplicado de 15 bits
+    (`ONE = 1 << 15`), con copia al escribir; grupos y propiedades.
+  - `document.rs`: el documento, el historial de deshacer y el compositor (`composite`).
+  - `stroke.rs`, `brush.rs`: el trazo (suavizado, presión, mezcla de color) y los ajustes
+    del pincel. `tips.rs` y `papers.rs`: puntas y papeles incluidos, hechos por código.
+  - `groups.rs`: grupos de capas, también anidados, y las operaciones sobre varias capas
+    (agrupar, mover, duplicar, combinar, eliminar). La regla que lo sostiene todo: las
+    capas de un grupo están juntas en la pila.
+  - `tools.rs` (relleno, difuminar, mover, transformar), `selection.rs`, `shapes.rs`,
+    `text.rs`, `canvas.rs` (tamaño del lienzo).
+  - `project.rs`: el formato `.spaint` («SHARKPNT» v1, con bloques opcionales al final que
+    las versiones anteriores ignoran). `psd.rs` y `abr.rs`: documentos `.psd` y pinceles
+    `.abr`, con código propio.
+- La ventana:
+  - `main.rs`: abre la ventana. `app.rs`: toda la interfaz. `view.rs`: zoom, giro y
+    desplazamiento del lienzo.
+  - `theme.rs`: tema «Marea Profunda» (los valores salen del `Theme.qml` de SharkCut) y
+    los controles propios. `icons.rs`: iconos de trazo de la interfaz.
+  - `brushes.rs`: la biblioteca de pinceles. `settings.rs`: ajustes y carpeta de datos.
+  - `dpi_fix.rs`: lo propio de Windows al mover la ventana entre pantallas.
+
+## Datos
+- Ajustes (`ajustes.txt`, clave=valor), biblioteca de pinceles (`pinceles.txt`), puntas
+  importadas (`puntas/`) y copia de recuperación (`recuperacion.spaint`), en
+  `%APPDATA%\SharkPaint`.
+- Los proyectos son archivos `.spaint`, donde elija quien dibuja. Un cambio de formato no
+  debe impedir abrir los proyectos ya guardados.
+
+## Reparto y web
+- `installer/SharkPaint.iss` (Inno Setup, por usuario; el `AppId` no cambia nunca). Asocia
+  los `.spaint` y deja el acceso directo en la carpeta «SharkApps» del menú Inicio.
+- `.github/workflows/build.yml`: pruebas en Linux y Windows; con una etiqueta `vX.Y.Z`
+  igual a la de `Cargo.toml`, publica la versión con su instalador y su `.zip`, y las
+  novedades de `docs/novedades/X.Y.Z.md`. `cargo about` genera
+  `licenses/crates-rust.html` (`about.toml`, `tools/licencias/crates.hbs`).
+- `web/` (marca Marea Nocturna) se publica con `.github/workflows/pages.yml`.
+  `web/privacidad.html` repite `PRIVACIDAD.md` y `web/roadmap.html` repite
+  `docs/ROADMAP.md`: cambiar los dos a la vez.
+- La ficha de SharkPaint en SharkTools vive en el `catalogo.json` de ese repositorio; no
+  se toca desde aquí.
+
+## Reglas
+- Los comentarios del código, en inglés. Los textos de la interfaz, en español claro y en
+  segunda persona.
+- Ko-fi solo en la web de descarga; nunca en la aplicación ni en el README.
+- No se nombran programas de terceros en textos públicos: se describe el formato o el
+  comportamiento («documentos .psd», «pinceles .abr»).
+- Todo color de la interfaz sale de `theme.rs`.
+- Lo que no se puede probar aquí (el lápiz, Windows, el instalador) se dice al entregar.
+
+## Comandos
+- cargo test
+- cargo clippy --all-targets
+- cargo run
