@@ -29,6 +29,8 @@ AppPublisherURL=https://kyosharkcode.github.io/SharkPaint/
 AppSupportURL=https://github.com/KyoSharkCode/SharkPaint/issues
 AppUpdatesURL=https://kyosharkcode.github.io/SharkPaint/
 DefaultDirName={autopf}\SharkPaint
+; Every Shark app goes into the "SharkApps" folder of the Start menu.
+DefaultGroupName=SharkApps
 DisableProgramGroupPage=yes
 DisableDirPage=auto
 PrivilegesRequired=lowest
@@ -57,8 +59,12 @@ Name: "escritorio"; Description: "Crear un acceso directo en el escritorio"; Gro
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
+[InstallDelete]
+; Versions before 0.2.1 left a loose shortcut in the Start menu: it now lives in SharkApps.
+Type: files; Name: "{autoprograms}\SharkPaint.lnk"
+
 [Icons]
-Name: "{autoprograms}\SharkPaint"; Filename: "{app}\SharkPaint.exe"
+Name: "{group}\SharkPaint"; Filename: "{app}\SharkPaint.exe"
 Name: "{autodesktop}\SharkPaint"; Filename: "{app}\SharkPaint.exe"; Tasks: escritorio
 
 [Registry]

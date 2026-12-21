@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>SharkPaint · Licencias de las bibliotecas de Rust</title>
+<style>
+  body { font-family: "Segoe UI", system-ui, sans-serif; background: #14161C; color: #E6E8EE; max-width: 900px; margin: 0 auto; padding: 24px; }
+  h1, h2 { font-weight: 700; } h2 { color: #4FC3D1; margin-top: 36px; }
+  li { margin: 2px 0; } a { color: #4FC3D1; }
+  pre { white-space: pre-wrap; background: #1B1E26; border: 1px solid #2C3140; border-radius: 6px; padding: 14px; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>Licencias de las bibliotecas de Rust</h1>
+<p>SharkPaint.exe incluye estas bibliotecas de otros autores. Esta lista se genera al compilar
+cada versión. / SharkPaint.exe includes these libraries by other authors. This list is generated
+when each version is built.</p>
+<ul>
+{{#each overview}}<li><a href="#{{id}}">{{name}}</a> ({{count}})</li>
+{{/each}}</ul>
+{{#each licenses}}
+<h2 id="{{id}}">{{name}}</h2>
+<ul>
+{{#each used_by}}<li>{{crate.name}} {{crate.version}}{{#if crate.repository}} · <a href="{{crate.repository}}">{{crate.repository}}</a>{{/if}}</li>
+{{/each}}</ul>
+<pre>{{text}}</pre>
+{{/each}}
+</body>
+</html>
