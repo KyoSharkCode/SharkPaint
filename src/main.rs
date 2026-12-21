@@ -8,8 +8,23 @@ mod icons;
 mod settings;
 mod theme;
 mod view;
+mod widgets;
+
+/// Tells Windows which app this process is, with the identifier its shortcuts
+/// carry, so the window and a pinned shortcut share one button in the task bar.
+#[cfg(windows)]
+fn identify() {
+    use windows_sys::core::w;
+    use windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
+    // SAFETY: the identifier is a constant, NUL-terminated wide string.
+    unsafe {
+        SetCurrentProcessExplicitAppUserModelID(w!("KyoSumiVT.SharkPaint"));
+    }
+}
 
 fn main() -> eframe::Result {
+    #[cfg(windows)]
+    identify();
     // A project path as the first argument opens it (e.g. "Abrir con" in Explorer).
     let open_path = std::env::args_os().nth(1).map(std::path::PathBuf::from);
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icons/sharkpaint.png"))

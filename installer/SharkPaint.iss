@@ -64,8 +64,10 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdi
 Type: files; Name: "{autoprograms}\SharkPaint.lnk"
 
 [Icons]
-Name: "{group}\SharkPaint"; Filename: "{app}\SharkPaint.exe"
-Name: "{autodesktop}\SharkPaint"; Filename: "{app}\SharkPaint.exe"; Tasks: escritorio
+; AppUserModelID: el mismo identificador que la aplicación se pone al abrirse, para que
+; la ventana y el acceso directo anclado sean un solo botón en la barra de tareas.
+Name: "{group}\SharkPaint"; Filename: "{app}\SharkPaint.exe"; AppUserModelID: "KyoSumiVT.SharkPaint"
+Name: "{autodesktop}\SharkPaint"; Filename: "{app}\SharkPaint.exe"; AppUserModelID: "KyoSumiVT.SharkPaint"; Tasks: escritorio
 
 [Registry]
 ; Proyectos .spaint: se abren con SharkPaint (doble clic) y llevan su icono.

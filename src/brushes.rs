@@ -364,9 +364,9 @@ impl BrushLibrary {
         self.store_tip(&stem, w, h, &coverage).map(|(tip, _)| tip)
     }
 
-    /// Reads a Photoshop brush file and adds each of its brushes. Returns how
+    /// Reads an .abr brush file and adds each of its brushes. Returns how
     /// many were added. The shape, size, hardness, spacing, angle, roundness
-    /// and the pressure switches carry over; the rest of Photoshop's dynamics
+    /// and the pressure switches carry over; the rest of the format's dynamics
     /// have no equivalent here.
     pub fn import_abr(&mut self, path: &Path) -> Result<usize, String> {
         let data = std::fs::read(path).map_err(|e| e.to_string())?;

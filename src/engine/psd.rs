@@ -1,11 +1,11 @@
-//! Reading and writing Photoshop documents (`.psd`).
+//! Reading and writing `.psd` documents.
 //!
 //! What carries over in both directions: the canvas size, each layer's
 //! pixels, name, visibility, opacity, blend mode, clipping and transparency
 //! lock, and layer groups with their name, visibility, opacity and blend
 //! mode. Layer masks, adjustment layers, effects, text and vector data have no
 //! counterpart here and are left out when reading; text and shapes come in as
-//! the pixels Photoshop stored for them.
+//! the pixels the file stores for them.
 //!
 //! A layer's mask is not written as a mask: the layer goes out as it shows,
 //! with the hidden parts left out.
@@ -35,7 +35,7 @@ fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.to_owned())
 }
 
-/// Blend modes shared with Photoshop, by the four letters it names them with.
+/// Blend modes the format shares, by the four letters it names them with.
 const BLEND_KEYS: [(BlendMode, &[u8; 4]); 7] = [
     (BlendMode::Normal, b"norm"),
     (BlendMode::Multiply, b"mul "),
@@ -111,15 +111,15 @@ struct Record {
     section: u32,
 }
 
-/// Reads a Photoshop document.
+/// Reads a `.psd` document.
 pub fn read_psd(data: &[u8]) -> io::Result<Document> {
     let mut r = Reader { data, at: 0 };
     if r.take(4).ok() != Some(b"8BPS") {
-        return Err(invalid("no es un documento de Photoshop"));
+        return Err(invalid("no es un documento .psd"));
     }
     match r.u16()? {
         1 => {}
-        2 => return Err(invalid("los documentos grandes de Photoshop (.psb) no se pueden abrir")),
+        2 => return Err(invalid("los documentos grandes (.psb) no se pueden abrir")),
         _ => return Err(invalid("versión de documento desconocida")),
     }
     r.take(6)?;
@@ -604,7 +604,7 @@ fn layer_entry(layer: &Layer) -> Entry {
 }
 
 impl Document {
-    /// Writes the document as an 8-bit RGB Photoshop file. The paper becomes a
+    /// Writes the document as an 8-bit RGB `.psd` file. The paper becomes a
     /// filled layer at the bottom, so the picture looks the same there.
     pub fn write_psd(&self, w: &mut impl Write) -> io::Result<()> {
         let (width, height) = (self.width, self.height);

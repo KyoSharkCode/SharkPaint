@@ -256,20 +256,23 @@ impl ActiveStroke {
         }
         let mut rect = IRect::new(0, 0, 0, 0);
         let mut pos = 0.0;
-        while len > 0.0 {
-            if pos + self.gap > len {
-                self.gap -= len - pos;
-                break;
+        if len > 0.0 {
+            // One dab each time the gap is covered, until the segment runs out.
+            loop {
+                if pos + self.gap > len {
+                    self.gap -= len - pos;
+                    break;
+                }
+                pos += self.gap;
+                let t = pos / len;
+                let p = StrokePoint {
+                    x: from.x + dx * t,
+                    y: from.y + dy * t,
+                    pressure: from.pressure + (to.pressure - from.pressure) * t,
+                };
+                rect = rect.union(&self.dab(layer, p));
+                self.gap = self.spacing_at(p.pressure);
             }
-            pos += self.gap;
-            let t = pos / len;
-            let p = StrokePoint {
-                x: from.x + dx * t,
-                y: from.y + dy * t,
-                pressure: from.pressure + (to.pressure - from.pressure) * t,
-            };
-            rect = rect.union(&self.dab(layer, p));
-            self.gap = self.spacing_at(p.pressure);
         }
         self.pen = to;
         self.recomposite(layer, rect);

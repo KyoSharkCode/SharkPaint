@@ -1,9 +1,11 @@
 //! Preferences kept between sessions, and where recovery files live.
 //!
-//! Stored as `clave=valor` lines in `ajustes.txt` inside the user's
-//! configuration folder (`%APPDATA%\SharkPaint` on Windows).
+//! Stored as `clave=valor` lines in `ajustes.txt` inside SharkPaint's data
+//! folder: `%APPDATA%\KyoSumiVT\SharkPaint` on Windows, where every Shark app
+//! keeps its own.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 /// Minutes between automatic saves of the project unless the user says otherwise.
 pub const DEFAULT_AUTOSAVE_MINUTES: u32 = 5;
@@ -38,18 +40,73 @@ impl Default for Settings {
     }
 }
 
-/// SharkPaint's own folder for settings, created on demand.
+/// The folder the Shark apps share under `%APPDATA%`, one subfolder each.
+const DATA_FOLDER: &str = "KyoSumiVT";
+const APP_FOLDER: &str = "SharkPaint";
+
+/// SharkPaint's own folder for settings, brushes and the recovery copy,
+/// created on demand. Which folder it is gets decided once, the first time it
+/// is asked for: see [`settle`].
 pub fn config_dir() -> Option<PathBuf> {
-    let base = if cfg!(windows) {
-        std::env::var_os("APPDATA").map(PathBuf::from)
-    } else {
-        std::env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
-    }?;
-    let dir = base.join("SharkPaint");
+    static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
+    let dir = DIR
+        .get_or_init(|| {
+            let base = if cfg!(windows) {
+                std::env::var_os("APPDATA").map(PathBuf::from)
+            } else {
+                std::env::var_os("XDG_CONFIG_HOME")
+                    .map(PathBuf::from)
+                    .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
+            }?;
+            Some(settle(&base.join(APP_FOLDER), &base.join(DATA_FOLDER).join(APP_FOLDER)))
+        })
+        .clone()?;
     std::fs::create_dir_all(&dir).ok()?;
     Some(dir)
+}
+
+/// Versions before 0.2.1 kept their folder straight in `%APPDATA%`. Brings
+/// `old` to `new` with everything in it (settings, brushes, imported tips and
+/// the recovery copy) and returns the folder to use.
+///
+/// Nothing is ever lost on the way: `new` is left alone if it already exists;
+/// the folder is moved whole when it can be; otherwise it is copied, and `old`
+/// stays where it was. If not even the copy can be finished, `old` goes on
+/// being the folder for this session and the move is tried again next time.
+fn settle(old: &Path, new: &Path) -> PathBuf {
+    if new.exists() || !old.is_dir() {
+        return new.to_path_buf();
+    }
+    if let Some(parent) = new.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if std::fs::rename(old, new).is_ok() {
+        return new.to_path_buf();
+    }
+    // Copied beside its place first, so a copy cut short is never taken for
+    // the real folder.
+    let partial = new.with_extension("mudanza");
+    let _ = std::fs::remove_dir_all(&partial);
+    if copy_folder(old, &partial).is_ok() && std::fs::rename(&partial, new).is_ok() {
+        return new.to_path_buf();
+    }
+    let _ = std::fs::remove_dir_all(&partial);
+    old.to_path_buf()
+}
+
+/// Copies a folder and all that is in it.
+fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_folder(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), &target)?;
+        }
+    }
+    Ok(())
 }
 
 /// Where the drawing is saved automatically, to recover it after a crash.
@@ -152,5 +209,93 @@ mod tests {
         // Panels are shown unless they were left folded.
         assert!(!Settings::from_text("").fold_color && !Settings::from_text("plegado.color=quizá\n").fold_color);
         assert!(Settings::from_text("plegado.propiedades=true\n").fold_properties);
+    }
+
+    /// A folder of its own for one test, emptied first.
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("sharkpaint-prueba-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// What a folder holds: each file's path within it and its contents.
+    fn listing(dir: &Path) -> Vec<(String, Vec<u8>)> {
+        fn walk(root: &Path, dir: &Path, found: &mut Vec<(String, Vec<u8>)>) {
+            for entry in std::fs::read_dir(dir).unwrap().flatten() {
+                if entry.path().is_dir() {
+                    walk(root, &entry.path(), found);
+                } else {
+                    let name = entry.path().strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
+                    found.push((name, std::fs::read(entry.path()).unwrap()));
+                }
+            }
+        }
+        let mut found = Vec::new();
+        walk(dir, dir, &mut found);
+        found.sort();
+        found
+    }
+
+    /// An old data folder as someone who has drawn for a while has it.
+    fn used_folder(dir: &Path) {
+        std::fs::create_dir_all(dir.join("puntas")).unwrap();
+        std::fs::write(dir.join("ajustes.txt"), "paleta=ff0080\n").unwrap();
+        std::fs::write(dir.join("pinceles.txt"), "pincel=Mi pincel\n").unwrap();
+        std::fs::write(dir.join("puntas").join("hoja.png"), [1u8, 2, 3]).unwrap();
+        std::fs::write(dir.join("recuperacion.spaint"), b"SHARKPNT").unwrap();
+    }
+
+    #[test]
+    fn the_old_data_folder_moves_whole() {
+        let base = scratch("mudanza");
+        let (old, new) = (base.join("SharkPaint"), base.join("KyoSumiVT").join("SharkPaint"));
+        used_folder(&old);
+        let before = listing(&old);
+        assert_eq!(before.len(), 4);
+        assert_eq!(settle(&old, &new), new);
+        assert_eq!(listing(&new), before);
+        assert!(!old.exists());
+        // A second start finds it already in place.
+        assert_eq!(settle(&old, &new), new);
+        assert_eq!(listing(&new), before);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn a_new_data_folder_is_never_overwritten() {
+        let base = scratch("ambas");
+        let (old, new) = (base.join("SharkPaint"), base.join("KyoSumiVT").join("SharkPaint"));
+        used_folder(&old);
+        std::fs::create_dir_all(&new).unwrap();
+        std::fs::write(new.join("ajustes.txt"), "paleta=000000\n").unwrap();
+        let (old_before, new_before) = (listing(&old), listing(&new));
+        assert_eq!(settle(&old, &new), new);
+        assert_eq!(listing(&old), old_before);
+        assert_eq!(listing(&new), new_before);
+        // With no folder at all, the new one is simply the place.
+        let empty = scratch("ninguna");
+        assert_eq!(settle(&empty.join("SharkPaint"), &empty.join("KyoSumiVT").join("SharkPaint")), empty.join("KyoSumiVT").join("SharkPaint"));
+        let _ = std::fs::remove_dir_all(base);
+        let _ = std::fs::remove_dir_all(empty);
+    }
+
+    #[test]
+    fn a_folder_that_cannot_move_is_copied_or_kept() {
+        let base = scratch("copia");
+        let old = base.join("SharkPaint");
+        used_folder(&old);
+        let before = listing(&old);
+        // The copy carries everything, subfolders included, and leaves the original.
+        let copy = base.join("copia");
+        copy_folder(&old, &copy).unwrap();
+        assert_eq!(listing(&copy), before);
+        assert_eq!(listing(&old), before);
+        // Where the new folder cannot be made (a file stands in its way), the
+        // old one stays in use, untouched.
+        std::fs::write(base.join("KyoSumiVT"), b"no es una carpeta").unwrap();
+        assert_eq!(settle(&old, &base.join("KyoSumiVT").join("SharkPaint")), old);
+        assert_eq!(listing(&old), before);
+        let _ = std::fs::remove_dir_all(base);
     }
 }

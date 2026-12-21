@@ -1,4 +1,4 @@
-//! Lists the brushes in a Photoshop brush file and draws their tips on a sheet.
+//! Lists the brushes in an .abr brush file and draws their tips on a sheet.
 //! Usage: cargo run --example abr -- pinceles.abr salida.png
 
 use sharkpaint::engine::{read_abr, write_png};
