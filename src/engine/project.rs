@@ -97,6 +97,14 @@
 //!     data   zlib stream of 64×64 values, u16 each: how much of the layer
 //!            is hidden there, 0..=32768
 //! ```
+//!
+//! A last optional trailer, written only while the paper is hidden, says so
+//! (older readers stop before it and show the paper):
+//!
+//! ```text
+//! magic      4 bytes  "PAPR"
+//! flags      u8       bit 0 = the paper shows
+//! ```
 
 use crate::i18n::tr;
 use std::fs::File;
@@ -124,6 +132,7 @@ const GROUPS_MAGIC: &[u8; 4] = b"GRPS";
 const TEXT_MAGIC: &[u8; 4] = b"TEXT";
 const MASK_MAGIC: &[u8; 4] = b"MASK";
 const PARENTS_MAGIC: &[u8; 4] = b"GRPP";
+const PAPER_MAGIC: &[u8; 4] = b"PAPR";
 /// Largest reference image side accepted when reading a file.
 const MAX_REFERENCE_SIDE: u32 = 16_384;
 
@@ -296,6 +305,11 @@ impl ProjectSnapshot {
                 w.write_all(&place.to_le_bytes())?;
             }
         }
+        // Last of all: a reader that does not know it has read the rest by now.
+        if !self.paper_visible {
+            w.write_all(PAPER_MAGIC)?;
+            w.write_all(&[0])?;
+        }
         Ok(())
     }
 }
@@ -393,6 +407,8 @@ impl Document {
         let mut texts_read = false;
         let mut masks_read = false;
         let mut parents_read = false;
+        let mut paper_visible = true;
+        let mut paper_read = false;
         loop {
             let mut magic = [0u8; 4];
             match r.read(&mut magic)? {
@@ -448,6 +464,11 @@ impl Document {
                     // Groups are numbered from one in the order they were listed.
                     group.parent = place as u64;
                 }
+                continue;
+            }
+            if &magic == PAPER_MAGIC && !paper_read {
+                paper_read = true;
+                paper_visible = read_u8(r)? & 1 != 0;
                 continue;
             }
             if &magic == MASK_MAGIC && !masks_read {
@@ -557,6 +578,6 @@ impl Document {
                 references.push(Reference { name, width: w as usize, height: h as usize, rgba: Arc::new(rgba) });
             }
         }
-        Ok(Document::from_snapshot(ProjectSnapshot { width, height, paper, layers, groups, active_layer: active, references }))
+        Ok(Document::from_snapshot(ProjectSnapshot { width, height, paper, paper_visible, layers, groups, active_layer: active, references }))
     }
 }

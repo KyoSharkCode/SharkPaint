@@ -59,6 +59,10 @@ pub const SIN_TINTE: Color32 = Color32::WHITE;
 /// grey, on which both light and dark strokes show.
 pub const LIENZO_VACIO: Color32 = Color32::from_gray(128);
 
+/// The two squares (sRGB) shown where the picture is transparent because its
+/// background is hidden: neutral, so the colours over them read true.
+pub const CUADROS: [[u8; 3]; 2] = [[0xFF; 3], [0xCC; 3]];
+
 /// What is selected: the raised panel with a wash of the accent.
 pub const SELECCION: Color32 = Color32::from_rgb(0x2B, 0x47, 0x54);
 

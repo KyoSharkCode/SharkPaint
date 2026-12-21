@@ -414,6 +414,8 @@ struct TransformBox {
     transform: LayerTransform,
     /// What is being dragged, where the drag began and the transform at that moment.
     drag: Option<(TransformDrag, Pos2, LayerTransform)>,
+    /// The layers being transformed, by id; see `App::reach`.
+    reach: Vec<u64>,
 }
 
 impl TransformBox {
@@ -534,6 +536,8 @@ enum Command {
     InvertSelection,
     DeleteSelected,
     FlipContents(bool),
+    /// Hides the background, leaving the picture transparent, or shows it again.
+    TogglePaper,
     Quit,
 }
 
@@ -620,7 +624,7 @@ pub struct SharkPaintApp {
     xform: Option<TransformBox>,
     /// Layer (id, version) and selection found empty, so the transform tool
     /// does not rescan them.
-    xform_empty: Option<(u64, u64, u64)>,
+    xform_empty: Option<(Vec<(u64, u64)>, u64)>,
     select_shape: SelectShape,
     select_drag: Option<SelectDrag>,
     /// The shape tool: which shape, filled or outlined, how thick and how strong.
@@ -1779,6 +1783,52 @@ impl SharkPaintApp {
         (self.picked_layers.len() + self.picked_groups.len()).max(1)
     }
 
+    /// A group, or several rows picked together, is what is chosen in the
+    /// layer list, rather than a single layer.
+    fn several(&self) -> bool {
+        self.active_group.is_some() || self.picked_count() > 1
+    }
+
+    /// The layers that moving, transforming and flipping act on, by id: the
+    /// layer in hand, or every layer of the group in hand and of whatever is
+    /// picked together, at any depth.
+    fn reach(&self) -> Vec<u64> {
+        let (layers, groups) = self.picks();
+        let within = |layer: &sharkpaint::engine::Layer| {
+            layers.contains(&layer.id) || self.doc.group_chain(layer.group).iter().any(|id| groups.contains(id))
+        };
+        self.doc.layers().iter().filter(|layer| within(layer)).map(|layer| layer.id).collect()
+    }
+
+    /// What `reach` covers, in words, for the texts that name it.
+    fn reach_name(&self) -> &'static str {
+        if self.picked_count() > 1 {
+            tr("las capas elegidas", "the chosen layers")
+        } else if self.active_group.is_some() {
+            tr("el grupo", "the group")
+        } else {
+            tr("la capa", "the layer")
+        }
+    }
+
+    /// Why these layers cannot be transformed or flipped, if they cannot:
+    /// one of them is text, or has a mask.
+    fn fixed_notice(&self, reach: &[u64]) -> Option<String> {
+        let layer = self.doc.fixed_among(reach)?;
+        let name = &layer.props.name;
+        Some(if layer.text.is_some() {
+            trfmt!(
+                "«{name}» es una capa de texto: conviértela en imagen (menú Capa) para transformarla o voltearla.",
+                "“{name}” is a text layer: convert it to an image (Layer menu) to transform or flip it."
+            )
+        } else {
+            trfmt!(
+                "«{name}» tiene una máscara: aplícala o elimínala (menú Capa → Máscara) para transformarla o voltearla.",
+                "“{name}” has a mask: apply it or delete it (Layer → Mask menu) to transform or flip it."
+            )
+        })
+    }
+
     fn is_picked(&self, pick: Pick) -> bool {
         match pick {
             Pick::Layer(id) => self.picked_layers.contains(&id),
@@ -2202,6 +2252,15 @@ impl SharkPaintApp {
                     commands.push(Command::FlipContents(false));
                 }
                 ui.separator();
+                let paper = if self.doc.paper_visible { tr("Ocultar el fondo (transparente)", "Hide the background (transparent)") } else { tr("Mostrar el fondo", "Show the background") };
+                if ui
+                    .button(paper)
+                    .on_hover_text(tr("Sin fondo, el dibujo es transparente donde no hay nada pintado, también al exportarlo en PNG", "Without a background, the drawing is transparent where nothing is painted, in what you export as PNG too"))
+                    .clicked()
+                {
+                    commands.push(Command::TogglePaper);
+                }
+                ui.separator();
                 if ui.button(tr("Limpiar capa", "Clear layer")).clicked() {
                     commands.push(Command::ClearLayer);
                 }
@@ -2225,7 +2284,7 @@ impl SharkPaintApp {
                     commands.push(Command::DeleteSelected);
                 }
                 ui.separator();
-                let what = if selected { tr("la selección", "the selection") } else { tr("la capa", "the layer") };
+                let what = if selected { tr("la selección", "the selection") } else { self.reach_name() };
                 if ui.button(trfmt!("Voltear {what} horizontalmente", "Flip {what} horizontally")).clicked() {
                     commands.push(Command::FlipContents(true));
                 }
@@ -2792,10 +2851,21 @@ impl SharkPaintApp {
     }
 
     fn transform_panel(&mut self, ui: &mut egui::Ui) {
-        let Some(xform) = &mut self.xform else {
-            ui.label(tr("La capa activa está vacía u oculta: no hay nada que transformar.", "The active layer is empty or hidden: there is nothing to transform."));
+        let several = self.several();
+        if self.xform.is_none() {
+            let notice = match self.fixed_notice(&self.reach()) {
+                Some(notice) => notice,
+                None if several => tr("Lo que has elegido está vacío u oculto: no hay nada que transformar.", "What you have chosen is empty or hidden: there is nothing to transform.").to_owned(),
+                None => tr("La capa activa está vacía u oculta: no hay nada que transformar.", "The active layer is empty or hidden: there is nothing to transform.").to_owned(),
+            };
+            ui.label(notice);
             return;
-        };
+        }
+        if several {
+            ui.label(tr("Se transforman a la vez todas las capas del grupo o las que tengas elegidas.", "All the layers of the group, or the ones you have chosen, are transformed together."));
+            ui.add_space(4.0);
+        }
+        let Some(xform) = &mut self.xform else { return };
         let mut t = xform.transform;
         let (mut width, mut height) = (t.scale.0 * 100.0, t.scale.1 * 100.0);
         let mut degrees = t.rotation.to_degrees();
@@ -2846,8 +2916,9 @@ impl SharkPaintApp {
         }
     }
 
-    /// Opens a transform on the active layer while the transform tool is
-    /// selected, and applies it when the tool is put away.
+    /// Opens a transform on the active layer (or on all the layers of the
+    /// group in hand, or of what is picked together) while the transform tool
+    /// is selected, and applies it when the tool is put away.
     fn sync_transform(&mut self) {
         if self.tool != Tool::Transformar {
             self.finish_transform(true);
@@ -2856,18 +2927,31 @@ impl SharkPaintApp {
         if self.xform.is_some() && !self.doc.is_transforming() {
             self.xform = None; // something else (undo, saving…) closed it
         }
-        if self.xform.is_none() && self.doc.active().props.visible {
-            let key = (self.doc.active().id, self.doc.active().version, self.doc.selection_stamp());
-            if self.xform_empty == Some(key) {
+        let reach = self.reach();
+        if self.xform.as_ref().is_some_and(|xform| xform.reach != reach) {
+            // Something else was chosen in the layer list: what was done stays.
+            self.finish_transform(true);
+        }
+        // A single layer has to be on show; of several, one that is will do.
+        let layers = self.doc.layers();
+        let shown = if self.several() {
+            layers.iter().any(|layer| reach.contains(&layer.id) && self.doc.layer_display(layer).0)
+        } else {
+            self.doc.active().props.visible
+        };
+        if self.xform.is_none() && shown {
+            let versions = layers.iter().filter(|layer| reach.contains(&layer.id)).map(|layer| (layer.id, layer.version)).collect();
+            let key = (versions, self.doc.selection_stamp());
+            if self.xform_empty.as_ref() == Some(&key) {
                 return;
             }
-            match self.doc.begin_transform() {
+            match self.doc.begin_transform_of(&reach) {
                 Some(b) => {
                     let bounds = Rect::from_min_max(
                         Pos2::new(b.x0 as f32, b.y0 as f32),
                         Pos2::new(b.x1 as f32, b.y1 as f32),
                     );
-                    self.xform = Some(TransformBox { bounds, transform: LayerTransform::IDENTITY, drag: None });
+                    self.xform = Some(TransformBox { bounds, transform: LayerTransform::IDENTITY, drag: None, reach });
                 }
                 None => self.xform_empty = Some(key),
             }
@@ -3399,7 +3483,11 @@ impl SharkPaintApp {
                 return;
             }
             Tool::Mover => {
-                ui.label(tr("Arrastra sobre el lienzo para mover el contenido de la capa activa.", "Drag on the canvas to move the contents of the active layer."));
+                if self.several() {
+                    ui.label(tr("Arrastra sobre el lienzo para mover a la vez todas las capas del grupo o las que tengas elegidas.", "Drag on the canvas to move all the layers of the group, or the ones you have chosen, together."));
+                } else {
+                    ui.label(tr("Arrastra sobre el lienzo para mover el contenido de la capa activa.", "Drag on the canvas to move the contents of the active layer."));
+                }
                 return;
             }
             Tool::Transformar => {
@@ -3710,7 +3798,7 @@ impl SharkPaintApp {
         // Flipping, close at hand: the selection if there is one, else the layer.
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 2.0;
-            let what = if self.doc.selection().is_some() { tr("la selección", "the selection") } else { tr("la capa", "the layer") };
+            let what = if self.doc.selection().is_some() { tr("la selección", "the selection") } else { self.reach_name() };
             for (name, horizontal, way) in [("voltearH", true, tr("horizontalmente", "horizontally")), ("voltearV", false, tr("verticalmente", "vertically"))] {
                 if widgets::icon_button(ui, name, LAYER_BUTTON, false).on_hover_text(trfmt!("Voltear {what} {way}", "Flip {what} {way}")).clicked() {
                     commands.push(Command::FlipContents(horizontal));
@@ -3855,6 +3943,16 @@ impl SharkPaintApp {
         }
     }
 
+    /// Hides the background, which leaves the picture transparent, or shows it again.
+    fn toggle_paper(&mut self) {
+        self.doc.set_paper(self.doc.paper, !self.doc.paper_visible);
+        self.status = if self.doc.paper_visible {
+            tr("Fondo visible.", "Background on show.").into()
+        } else {
+            tr("Fondo oculto: el dibujo es transparente donde no hay nada pintado, y así se exporta en PNG.", "Background hidden: the drawing is transparent where nothing is painted, and that is how it is exported as PNG.").into()
+        };
+    }
+
     /// The stack, top layer first: visibility, preview, name. A group shows as
     /// a heading above its layers, which are set in from the edge.
     fn layer_list(&mut self, ui: &mut egui::Ui, active: usize, text: Color32, faint: Color32, height: Option<f32>) {
@@ -3870,6 +3968,9 @@ impl SharkPaintApp {
         // A right click on a row, and what was asked for from its menu.
         let mut pointed = None;
         let mut menu = None;
+        // The background: its eye, and the colour asked for from its menu.
+        let mut toggle_paper = false;
+        let mut paper_colour = None;
         let modifiers = ui.input(|i| i.modifiers);
         let picked = self.picked_count();
         let can_delete = {
@@ -4129,6 +4230,72 @@ impl SharkPaintApp {
                     }
                 });
             }
+            // Under everything, the background: it can be hidden, which leaves
+            // the picture transparent, or given another colour; it is not a
+            // layer to paint on.
+            let (paper, shown) = (self.doc.paper, self.doc.paper_visible);
+            let ink = if shown { text } else { faint };
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                let (eye, tip) = if shown {
+                    ("ojo", tr("Ocultar el fondo: el dibujo queda transparente, también al exportarlo", "Hide the background: the drawing becomes transparent, in what you export too"))
+                } else {
+                    ("ojoCerrado", tr("Mostrar el fondo", "Show the background"))
+                };
+                let button = egui::Button::image(icon(eye, 16.0, ink)).frame(false).min_size(Vec2::new(26.0, ROW_HEIGHT));
+                if ui.add(button).on_hover_text(tip).clicked() {
+                    toggle_paper = true;
+                }
+                let (row, response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_HEIGHT), Sense::click());
+                let painter = ui.painter().with_clip_rect(row);
+                if response.hovered() {
+                    painter.rect_filled(row, 4.0, ui.visuals().widgets.hovered.weak_bg_fill);
+                }
+                let slot = Rect::from_min_size(
+                    row.min + Vec2::new(4.0, (ROW_HEIGHT - THUMB_SIZE.1 as f32) * 0.5),
+                    Vec2::new(THUMB_SIZE.0 as f32, THUMB_SIZE.1 as f32),
+                );
+                let size = Vec2::new(self.doc.width as f32, self.doc.height as f32);
+                let thumb = Rect::from_center_size(slot.center(), size * (slot.width() / size.x).min(slot.height() / size.y));
+                if shown {
+                    painter.rect_filled(thumb, 0.0, Color32::from_rgb(paper[0], paper[1], paper[2]));
+                } else {
+                    widgets::paint_chequer(&painter.with_clip_rect(thumb), thumb, 6.0);
+                }
+                painter.rect_stroke(thumb, 1.0, Stroke::new(1.0, theme::BORDE), egui::StrokeKind::Outside);
+                let left = slot.right() + 8.0;
+                let name_y = if shown { row.center().y } else { row.center().y - 8.0 };
+                painter.text(Pos2::new(left, name_y), egui::Align2::LEFT_CENTER, tr("Fondo", "Background"), egui::FontId::proportional(13.0), ink);
+                if !shown {
+                    painter.text(
+                        Pos2::new(left, row.center().y + 9.0),
+                        egui::Align2::LEFT_CENTER,
+                        tr("Transparente", "Transparent"),
+                        egui::FontId::proportional(11.0),
+                        ink.gamma_multiply(0.7),
+                    );
+                }
+                let response = response.on_hover_text(tr(
+                    "El fondo del dibujo. Con el ojo cerrado, el dibujo queda transparente y se exporta sin fondo.\nClic derecho: cambiar su color.",
+                    "The background of the drawing. With the eye closed, the drawing is transparent and is exported without a background.\nRight click: change its colour.",
+                ));
+                response.context_menu(|ui| {
+                    let toggle = if shown { tr("Ocultar el fondo (transparente)", "Hide the background (transparent)") } else { tr("Mostrar el fondo", "Show the background") };
+                    if ui.button(toggle).clicked() {
+                        toggle_paper = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui.add_enabled(paper != self.color, egui::Button::new(tr("Usar el color actual como fondo", "Use the current colour as the background"))).clicked() {
+                        paper_colour = Some(self.color);
+                        ui.close();
+                    }
+                    if ui.add_enabled(paper != [255; 3], egui::Button::new(tr("Fondo blanco", "White background"))).clicked() {
+                        paper_colour = Some([255; 3]);
+                        ui.close();
+                    }
+                });
+            });
             // A line shows where the dragged row would land.
             if let Some(dragged) = dragging {
                 ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
@@ -4172,6 +4339,13 @@ impl SharkPaintApp {
             let mut props = self.doc.layers()[i].props.clone();
             props.visible = !props.visible;
             self.doc.set_layer_props(i, props, false);
+        }
+        if toggle_paper {
+            self.toggle_paper();
+        }
+        if let Some(colour) = paper_colour {
+            // A new colour is there to be seen: the background comes back on show.
+            self.doc.set_paper(colour, true);
         }
         if let Some(i) = select {
             let id = self.doc.layers()[i].id;
@@ -4283,7 +4457,7 @@ impl SharkPaintApp {
                 ((dirty.x1 + block - 1) / block * block).min(size[0] as i32),
                 ((dirty.y1 + block - 1) / block * block).min(size[1] as i32),
             );
-            let mut pixels = self.doc.render_rgba8(area);
+            let mut pixels = self.doc.render_view_rgba8(area, theme::CUADROS);
             let (mut w, mut h) = (area.width(), area.height());
             let (mut x, mut y) = (area.x0 as usize, area.y0 as usize);
             let image = ColorImage::from_rgba_unmultiplied([w, h], &pixels);
@@ -4312,7 +4486,7 @@ impl SharkPaintApp {
                 // Filtering changes with zoom; re-upload a single pixel to apply it.
                 let image = ColorImage::from_rgba_unmultiplied(
                     [1, 1],
-                    &self.doc.render_rgba8(IRect::new(0, 0, 1, 1)),
+                    &self.doc.render_view_rgba8(IRect::new(0, 0, 1, 1), theme::CUADROS),
                 );
                 texture.set_partial([0, 0], image, options);
             }
@@ -4678,12 +4852,21 @@ impl SharkPaintApp {
                                 .into();
                         continue;
                     }
-                    if !alt && self.tool == Tool::Transformar && self.doc.active().mask.is_some() {
+                    // With a group or several layers chosen, moving and
+                    // transforming are about all of them, not the active layer.
+                    let several = self.several() && matches!(self.tool, Tool::Mover | Tool::Transformar);
+                    if !alt && several && self.tool == Tool::Transformar {
+                        if let Some(notice) = self.fixed_notice(&self.reach()) {
+                            self.status = notice;
+                            continue;
+                        }
+                    }
+                    if !alt && !several && self.tool == Tool::Transformar && self.doc.active().mask.is_some() {
                         self.status =
                             tr("La capa tiene una máscara: aplícala o elimínala (menú Capa → Máscara) antes de transformarla.", "The layer has a mask: apply it or delete it (Layer → Mask menu) before transforming it.").into();
                         continue;
                     }
-                    if paints && !alt && self.doc.active_is_text() && !self.doc.is_editing_mask() {
+                    if paints && !alt && !several && self.doc.active_is_text() && !self.doc.is_editing_mask() {
                         self.status =
                             tr("Es una capa de texto: cámbiala con la herramienta Texto, o conviértela en imagen (menú Capa) para pintar en ella.", "It is a text layer: change it with the Text tool, or convert it to an image (Layer menu) to paint on it.")
                                 .into();
@@ -4710,7 +4893,7 @@ impl SharkPaintApp {
                         self.picking = self.tool == Tool::Cuentagotas;
                         continue;
                     }
-                    if !self.doc.active().props.visible {
+                    if !self.doc.active().props.visible && !several {
                         self.status = tr("La capa activa está oculta: muéstrala para pintar en ella.", "The active layer is hidden: show it to paint on it.").into();
                         continue;
                     }
@@ -4722,7 +4905,8 @@ impl SharkPaintApp {
                             continue;
                         }
                         Tool::Mover => {
-                            self.doc.begin_layer_move();
+                            let reach = self.reach();
+                            self.doc.begin_move_of(&reach);
                             self.move_origin = Some(c);
                             continue;
                         }
@@ -5305,8 +5489,10 @@ impl SharkPaintApp {
         if path.extension().is_none() {
             path.set_extension("png");
         }
-        let rgba = self.doc.render_rgba8(self.doc.bounds());
+        // With the background hidden, the picture keeps its transparency.
+        let rgba = self.doc.render_picture_rgba8(self.doc.bounds());
         self.status = match write_png(&path, self.doc.width as u32, self.doc.height as u32, &rgba) {
+            Ok(()) if !self.doc.paper_visible => trfmt!("Exportado sin fondo (transparente): {}", "Exported without a background (transparent): {}", path.display()),
             Ok(()) => trfmt!("Exportado: {}", "Exported: {}", path.display()),
             Err(e) => trfmt!("No se pudo exportar: {e}", "Could not export: {e}"),
         };
@@ -5426,8 +5612,18 @@ impl SharkPaintApp {
             Command::Deselect => self.doc.deselect(),
             Command::InvertSelection => self.doc.invert_selection(),
             Command::DeleteSelected => self.doc.clear_selection_contents(),
+            Command::TogglePaper => self.toggle_paper(),
             Command::FlipContents(horizontal) => {
-                if self.doc.active_is_text() {
+                if self.several() {
+                    // A group, or several layers: all of them turn over as one.
+                    let reach = self.reach();
+                    match self.fixed_notice(&reach) {
+                        Some(notice) => self.status = notice,
+                        None => {
+                            self.doc.flip_of(&reach, horizontal);
+                        }
+                    }
+                } else if self.doc.active_is_text() {
                     self.status = tr("Es una capa de texto: conviértela en imagen (menú Capa) para voltearla.", "It is a text layer: convert it to an image (Layer menu) to flip it.").into();
                 } else if self.doc.active().mask.is_some() {
                     self.status = tr("La capa tiene una máscara: aplícala o elimínala (menú Capa → Máscara) antes de voltearla.", "The layer has a mask: apply it or delete it (Layer → Mask menu) before flipping it.").into();

@@ -426,28 +426,53 @@ fn smudge_step(
 // --- Moving a layer ---------------------------------------------------------
 
 pub(super) struct MoveSession {
+    /// The layers on the move, each as it was when the move began.
+    parts: Vec<MovePart>,
+    offset: (i32, i32),
+}
+
+struct MovePart {
     layer: usize,
     original: Vec<Option<Arc<Tile>>>,
     /// The layer's mask as it was, which moves along with the layer.
     original_mask: Option<Vec<Option<Arc<Tile>>>>,
-    offset: (i32, i32),
 }
 
 impl Document {
-    /// Starts moving the active layer's contents.
-    pub fn begin_layer_move(&mut self) {
-        self.end_stroke();
-        let layer = self.active_layer;
-        self.moving = Some(MoveSession {
-            layer,
-            original: self.layers[layer].tiles.clone(),
-            original_mask: self.layers[layer].mask.as_ref().map(|mask| mask.tiles.clone()),
-            offset: (0, 0),
-        });
+    /// The places in the stack of the layers with these ids, bottom first.
+    fn places_of(&self, layers: &[u64]) -> Vec<usize> {
+        (0..self.layers.len()).filter(|&i| layers.contains(&self.layers[i].id)).collect()
     }
 
-    /// Places the layer `dx`, `dy` pixels from where the move began. Pixels
-    /// pushed off the canvas come back if the layer is dragged back before the
+    /// Starts moving the active layer's contents.
+    pub fn begin_layer_move(&mut self) {
+        let id = self.active().id;
+        self.begin_move_of(&[id]);
+    }
+
+    /// Starts moving the contents of the layers with these ids, all as one:
+    /// the layers of a group, say.
+    pub fn begin_move_of(&mut self, layers: &[u64]) {
+        self.end_stroke();
+        let parts: Vec<MovePart> = self
+            .places_of(layers)
+            .into_iter()
+            .map(|place| {
+                let layer = &self.layers[place];
+                MovePart {
+                    layer: place,
+                    original: layer.tiles.clone(),
+                    original_mask: layer.mask.as_ref().map(|mask| mask.tiles.clone()),
+                }
+            })
+            .collect();
+        if !parts.is_empty() {
+            self.moving = Some(MoveSession { parts, offset: (0, 0) });
+        }
+    }
+
+    /// Places the layers `dx`, `dy` pixels from where the move began. Pixels
+    /// pushed off the canvas come back if they are dragged back before the
     /// move ends.
     pub fn move_layer_to(&mut self, dx: i32, dy: i32) {
         let Some(session) = &mut self.moving else { return };
@@ -455,61 +480,74 @@ impl Document {
             return;
         }
         session.offset = (dx, dy);
-        let layer = &mut self.layers[session.layer];
-        layer.tiles = shifted(layer, &session.original, dx, dy);
-        if let (Some(mask), Some(original)) = (layer.mask.as_deref_mut(), &session.original_mask) {
-            mask.tiles = shifted(mask, original, dx, dy);
+        for part in &session.parts {
+            let layer = &mut self.layers[part.layer];
+            layer.tiles = shifted(layer, &part.original, dx, dy);
+            if let (Some(mask), Some(original)) = (layer.mask.as_deref_mut(), &part.original_mask) {
+                mask.tiles = shifted(mask, original, dx, dy);
+            }
         }
         self.mark_dirty(self.bounds());
     }
 
     pub(super) fn end_layer_move(&mut self) {
-        if let Some(session) = self.moving.take() {
-            if session.offset == (0, 0) {
-                return;
-            }
-            if self.layers[session.layer].text.is_some() || session.original_mask.is_some() {
-                // Text remembers where it is, and a mask moves with its layer,
-                // so the move is recorded with the layer as a whole rather
-                // than as changed pixels.
-                let layer = &mut self.layers[session.layer];
-                let moved = std::mem::replace(&mut layer.tiles, session.original);
-                let moved_mask = match (layer.mask.as_deref_mut(), session.original_mask) {
-                    (Some(mask), Some(original)) => Some(std::mem::replace(&mut mask.tiles, original)),
-                    _ => None,
-                };
-                self.checkpoint_layers();
-                let version = self.next_version();
-                let layer = &mut self.layers[session.layer];
-                layer.tiles = moved;
-                if let (Some(mask), Some(moved)) = (layer.mask.as_deref_mut(), moved_mask) {
-                    mask.tiles = moved;
-                }
-                layer.version = version;
-                if let Some(text) = &mut layer.text {
-                    text.x += session.offset.0;
-                    text.y += session.offset.1;
-                }
-                self.mark_dirty(self.bounds());
-                return;
-            }
-            let now = &self.layers[session.layer].tiles;
-            let saved: Vec<_> = session
+        let Some(session) = self.moving.take() else { return };
+        if session.offset == (0, 0) {
+            return;
+        }
+        let whole = session.parts.len() > 1
+            || session.parts.iter().any(|part| self.layers[part.layer].text.is_some() || part.original_mask.is_some());
+        if !whole {
+            let Some(part) = session.parts.into_iter().next() else { return };
+            let now = &self.layers[part.layer].tiles;
+            let saved: Vec<_> = part
                 .original
                 .into_iter()
                 .enumerate()
                 .filter(|(i, orig)| orig.is_some() || now[*i].is_some())
                 .collect();
-            self.commit_tiles(session.layer, saved);
+            self.commit_tiles(part.layer, saved);
+            return;
         }
+        // Several layers go as one step; text remembers where it is, and a
+        // mask moves with its layer. So the move is recorded with the layers
+        // as a whole rather than as changed pixels: they go back to how they
+        // were, the stack is noted down, and then they take their new place.
+        let mut moved = Vec::new();
+        for part in session.parts {
+            let layer = &mut self.layers[part.layer];
+            let tiles = std::mem::replace(&mut layer.tiles, part.original);
+            let mask = match (layer.mask.as_deref_mut(), part.original_mask) {
+                (Some(mask), Some(original)) => Some(std::mem::replace(&mut mask.tiles, original)),
+                _ => None,
+            };
+            moved.push((part.layer, tiles, mask));
+        }
+        self.checkpoint_layers();
+        for (place, tiles, mask_tiles) in moved {
+            let version = self.next_version();
+            let layer = &mut self.layers[place];
+            layer.tiles = tiles;
+            if let (Some(mask), Some(tiles)) = (layer.mask.as_deref_mut(), mask_tiles) {
+                mask.tiles = tiles;
+            }
+            layer.version = version;
+            if let Some(text) = &mut layer.text {
+                text.x += session.offset.0;
+                text.y += session.offset.1;
+            }
+        }
+        self.mark_dirty(self.bounds());
     }
 
     pub(super) fn cancel_layer_move(&mut self) {
         if let Some(session) = self.moving.take() {
-            let layer = &mut self.layers[session.layer];
-            layer.tiles = session.original;
-            if let (Some(mask), Some(original)) = (layer.mask.as_deref_mut(), session.original_mask) {
-                mask.tiles = original;
+            for part in session.parts {
+                let layer = &mut self.layers[part.layer];
+                layer.tiles = part.original;
+                if let (Some(mask), Some(original)) = (layer.mask.as_deref_mut(), part.original_mask) {
+                    mask.tiles = original;
+                }
             }
             self.mark_dirty(self.bounds());
         }
@@ -646,15 +684,21 @@ impl LayerTransform {
 }
 
 pub(super) struct TransformSession {
+    /// The layers being transformed, which all go through the same change.
+    parts: Vec<TransformPart>,
+    selected: bool,
+    /// The box around everything that moves, on every layer.
+    bounds: IRect,
+    current: LayerTransform,
+}
+
+struct TransformPart {
     layer: usize,
     original: Vec<Option<Arc<Tile>>>,
     /// The pixels being transformed: the whole layer, or its selected part.
     floating: Vec<Option<Arc<Tile>>>,
     /// What stays behind when only a selection is transformed.
     base: Vec<Option<Arc<Tile>>>,
-    selected: bool,
-    bounds: IRect,
-    current: LayerTransform,
 }
 
 impl Document {
@@ -663,27 +707,46 @@ impl Document {
         self.transforming.is_some()
     }
 
+    /// The first of the layers with these ids, from the bottom, that cannot
+    /// be reshaped or mirrored: text cannot, and a mask would be left behind.
+    pub fn fixed_among(&self, layers: &[u64]) -> Option<&Layer> {
+        self.layers.iter().find(|layer| layers.contains(&layer.id) && (layer.text.is_some() || layer.mask.is_some()))
+    }
+
     /// Starts transforming the active layer, or only its selected part when
     /// there is a selection. Returns the bounding box of the pixels that will
     /// move, or `None` (and starts nothing) if there are none.
     pub fn begin_transform(&mut self) -> Option<IRect> {
+        let id = self.active().id;
+        self.begin_transform_of(&[id])
+    }
+
+    /// Starts transforming the layers with these ids as one (the layers of a
+    /// group, say), or only their selected part when there is a selection.
+    /// Returns the bounding box of the pixels that will move, on all of them
+    /// together, or `None` (and starts nothing) if there are none or if one of
+    /// the layers cannot be reshaped; see [`Document::fixed_among`].
+    pub fn begin_transform_of(&mut self, layers: &[u64]) -> Option<IRect> {
         self.end_stroke();
-        // Text cannot be reshaped, and a mask would be left behind.
-        if self.active_is_text() || self.active().mask.is_some() {
+        if self.fixed_among(layers).is_some() {
             return None;
         }
-        let li = self.active_layer;
-        let layer = &self.layers[li];
-        let (floating, base) = match &self.selection {
-            Some(selection) => split_by_selection(layer, selection),
-            None => (layer.tiles.clone(), vec![None; layer.tiles.len()]),
-        };
-        let bounds = content_bounds(layer, &floating)?;
+        let mut parts = Vec::new();
+        let mut bounds: Option<IRect> = None;
+        for place in self.places_of(layers) {
+            let layer = &self.layers[place];
+            let (floating, base) = match &self.selection {
+                Some(selection) => split_by_selection(layer, selection),
+                None => (layer.tiles.clone(), vec![None; layer.tiles.len()]),
+            };
+            // A layer with nothing to move stays out of it.
+            let Some(own) = content_bounds(layer, &floating) else { continue };
+            bounds = Some(bounds.map_or(own, |all| all.union(&own)));
+            parts.push(TransformPart { layer: place, original: layer.tiles.clone(), floating, base });
+        }
+        let bounds = bounds?;
         self.transforming = Some(TransformSession {
-            layer: li,
-            original: layer.tiles.clone(),
-            floating,
-            base,
+            parts,
             selected: self.selection.is_some(),
             bounds,
             current: LayerTransform::IDENTITY,
@@ -691,51 +754,73 @@ impl Document {
         Some(bounds)
     }
 
-    /// Redraws the layer from its original contents with `transform` applied.
+    /// Redraws the layers from their original contents with `transform` applied.
     pub fn set_transform(&mut self, transform: LayerTransform) {
         let Some(session) = &mut self.transforming else { return };
         if session.current == transform {
             return;
         }
         session.current = transform;
-        let layer = &mut self.layers[session.layer];
-        layer.tiles = if transform == LayerTransform::IDENTITY {
-            session.original.clone()
-        } else {
-            let moved = transformed(layer, &session.floating, session.bounds, transform);
-            if session.selected {
-                stacked(&session.base, moved)
+        for part in &session.parts {
+            let layer = &mut self.layers[part.layer];
+            layer.tiles = if transform == LayerTransform::IDENTITY {
+                part.original.clone()
             } else {
-                moved
-            }
-        };
+                let moved = transformed(layer, &part.floating, session.bounds, transform);
+                if session.selected {
+                    stacked(&part.base, moved)
+                } else {
+                    moved
+                }
+            };
+        }
         self.mark_dirty(self.bounds());
     }
 
     pub(super) fn end_transform(&mut self) {
-        if let Some(session) = self.transforming.take() {
-            if session.current == LayerTransform::IDENTITY {
-                return;
-            }
-            let now = &self.layers[session.layer].tiles;
-            let saved: Vec<_> = session
+        let Some(mut session) = self.transforming.take() else { return };
+        if session.current == LayerTransform::IDENTITY {
+            return;
+        }
+        if session.parts.len() == 1 {
+            let Some(part) = session.parts.pop() else { return };
+            let now = &self.layers[part.layer].tiles;
+            let saved: Vec<_> = part
                 .original
                 .into_iter()
                 .enumerate()
                 .filter(|(i, orig)| orig.is_some() || now[*i].is_some())
                 .collect();
-            self.commit_tiles(session.layer, saved);
-            if session.selected {
-                // The outline no longer matches what was moved.
-                self.selection = None;
-                self.selection_stamp += 1;
+            self.commit_tiles(part.layer, saved);
+        } else {
+            // Several layers are one step: they go back to how they were, the
+            // stack is noted down, and then they take their new shape.
+            let mut reshaped = Vec::new();
+            for part in session.parts {
+                let tiles = std::mem::replace(&mut self.layers[part.layer].tiles, part.original);
+                reshaped.push((part.layer, tiles));
             }
+            self.checkpoint_layers();
+            for (place, tiles) in reshaped {
+                let version = self.next_version();
+                let layer = &mut self.layers[place];
+                layer.tiles = tiles;
+                layer.version = version;
+            }
+            self.mark_dirty(self.bounds());
+        }
+        if session.selected {
+            // The outline no longer matches what was moved.
+            self.selection = None;
+            self.selection_stamp += 1;
         }
     }
 
     pub(super) fn cancel_transform(&mut self) {
         if let Some(session) = self.transforming.take() {
-            self.layers[session.layer].tiles = session.original;
+            for part in session.parts {
+                self.layers[part.layer].tiles = part.original;
+            }
             self.mark_dirty(self.bounds());
         }
     }
@@ -949,54 +1034,81 @@ fn write_region(layer: &mut Layer, edit: &mut TileEdit, rect: IRect, buffer: &[P
     }
 }
 
+/// Mirrors what a layer has in `rect`, or only its selected part, which then
+/// lands over what the mirrored place keeps for being outside the selection.
+fn mirror(layer: &mut Layer, rect: IRect, selection: Option<&Selection>, horizontal: bool) -> TileEdit {
+    let (w, h) = (rect.width(), rect.height());
+    let source = read_region(layer, rect);
+    let mirror = |x: usize, y: usize| if horizontal { (w - 1 - x, y) } else { (x, h - 1 - y) };
+    let mut out = vec![[0u16; 4]; source.len()];
+    for y in 0..h {
+        for x in 0..w {
+            let (mx, my) = mirror(x, y);
+            out[y * w + x] = match selection {
+                None => source[my * w + mx],
+                Some(sel) => {
+                    // The selected part of the mirrored pixel, over what this
+                    // pixel keeps for being outside the selection.
+                    let share = |px: Px, m: u32| -> Px { std::array::from_fn(|c| ((px[c] as u32 * m + 127) / 255) as u16) };
+                    let m_here = sel.coverage(rect.x0 + x as i32, rect.y0 + y as i32) as u32;
+                    let m_there = sel.coverage(rect.x0 + mx as i32, rect.y0 + my as i32) as u32;
+                    let here = source[y * w + x];
+                    let taken = share(here, m_here);
+                    let stays: Px = std::array::from_fn(|c| here[c] - taken[c]);
+                    let arrives = share(source[my * w + mx], m_there);
+                    let keep = ONE - arrives[3] as u32;
+                    std::array::from_fn(|c| {
+                        (arrives[c] as u32 + ((stays[c] as u32 * keep + ONE / 2) >> 15)).min(ONE) as u16
+                    })
+                }
+            };
+        }
+    }
+    let mut edit = TileEdit::default();
+    write_region(layer, &mut edit, rect, &out);
+    edit
+}
+
 impl Document {
     /// Mirrors the active layer about the centre of the canvas, or, with a
     /// selection, mirrors the selected part (and the selection) within the
     /// selection's bounding box.
     pub fn flip(&mut self, horizontal: bool) {
+        let id = self.active().id;
+        self.flip_of(&[id], horizontal);
+    }
+
+    /// Mirrors the layers with these ids as one (the layers of a group, say):
+    /// about the centre of the canvas or, with a selection, their selected
+    /// part within the selection's bounding box. One undoable step. Does
+    /// nothing, and says so, if one of the layers cannot be mirrored; see
+    /// [`Document::fixed_among`].
+    pub fn flip_of(&mut self, layers: &[u64], horizontal: bool) -> bool {
         self.end_stroke();
-        if self.active_is_text() || self.active().mask.is_some() {
-            return;
+        let places = self.places_of(layers);
+        if places.is_empty() || self.fixed_among(layers).is_some() {
+            return false;
         }
-        let li = self.active_layer;
         let selection = self.selection.clone();
         let rect = selection.as_ref().map_or(self.bounds(), |s| s.bounds);
-        let (w, h) = (rect.width(), rect.height());
-        let layer = &mut self.layers[li];
-        let source = read_region(layer, rect);
-        let mirror = |x: usize, y: usize| if horizontal { (w - 1 - x, y) } else { (x, h - 1 - y) };
-        let mut out = vec![[0u16; 4]; source.len()];
-        for y in 0..h {
-            for x in 0..w {
-                let (mx, my) = mirror(x, y);
-                out[y * w + x] = match &selection {
-                    None => source[my * w + mx],
-                    Some(sel) => {
-                        // The selected part of the mirrored pixel, over what this
-                        // pixel keeps for being outside the selection.
-                        let share = |px: Px, m: u32| -> Px { std::array::from_fn(|c| ((px[c] as u32 * m + 127) / 255) as u16) };
-                        let m_here = sel.coverage(rect.x0 + x as i32, rect.y0 + y as i32) as u32;
-                        let m_there = sel.coverage(rect.x0 + mx as i32, rect.y0 + my as i32) as u32;
-                        let here = source[y * w + x];
-                        let taken = share(here, m_here);
-                        let stays: Px = std::array::from_fn(|c| here[c] - taken[c]);
-                        let arrives = share(source[my * w + mx], m_there);
-                        let keep = ONE - arrives[3] as u32;
-                        std::array::from_fn(|c| {
-                            (arrives[c] as u32 + ((stays[c] as u32 * keep + ONE / 2) >> 15)).min(ONE) as u16
-                        })
-                    }
-                };
+        if let [place] = places[..] {
+            let edit = mirror(&mut self.layers[place], rect, selection.as_deref(), horizontal);
+            self.commit_tiles(place, edit.into_saved());
+        } else {
+            self.checkpoint_layers();
+            for place in places {
+                let version = self.next_version();
+                let layer = &mut self.layers[place];
+                mirror(layer, rect, selection.as_deref(), horizontal);
+                layer.version = version;
             }
         }
-        let mut edit = TileEdit::default();
-        write_region(layer, &mut edit, rect, &out);
-        self.commit_tiles(li, edit.into_saved());
         if let Some(sel) = selection {
             self.selection = Some(Arc::new(sel.mirrored(horizontal)));
             self.selection_stamp += 1;
         }
         self.mark_dirty(rect);
+        true
     }
 
     /// Erases the selected part of the active layer. Does nothing without a

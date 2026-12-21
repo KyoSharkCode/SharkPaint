@@ -2931,3 +2931,170 @@ fn several_layers_are_combined_into_one() {
     assert_eq!(doc.layers().len(), 3);
     assert_eq!(doc.render_rgba8(doc.bounds()), picture);
 }
+
+#[test]
+fn hiding_the_paper_leaves_the_picture_transparent() {
+    let mut doc = Document::new(100, 60);
+    doc.draw_shape(Shape::Rectangle, (20.0, 10.0), (60.0, 40.0), [255, 0, 0], 1.0, true, 1.0);
+    let at = |pixels: &[u8], x: usize, y: usize| -> [u8; 4] { pixels[(y * 100 + x) * 4..][..4].try_into().unwrap() };
+    let chequer = [[200; 3], [100; 3]];
+    let flat = doc.render_rgba8(doc.bounds());
+    // With the paper on show, what is exported and what the canvas shows is the flat picture.
+    assert!(doc.paper_visible);
+    assert_eq!(doc.render_picture_rgba8(doc.bounds()), flat);
+    assert_eq!(doc.render_view_rgba8(doc.bounds(), chequer), flat);
+
+    doc.set_paper([255, 255, 255], false);
+    let picture = doc.render_picture_rgba8(doc.bounds());
+    assert_eq!(at(&picture, 40, 25), [255, 0, 0, 255]);
+    assert_eq!(at(&picture, 80, 50), [0, 0, 0, 0], "nothing behind what is not drawn");
+    // The canvas shows squares there, and the drawing as it is.
+    let view = doc.render_view_rgba8(doc.bounds(), chequer);
+    assert_eq!(at(&view, 40, 25), [255, 0, 0, 255]);
+    assert_eq!((at(&view, 80, 50), at(&view, 88, 50)), ([200, 200, 200, 255], [100, 100, 100, 255]));
+    // The fill and the colour picker still go by the paper.
+    assert_eq!(doc.render_rgba8(doc.bounds()), flat);
+
+    // A layer seen through keeps its own colour, with the alpha that says how much.
+    let mut props = doc.active().props.clone();
+    props.opacity = 0.5;
+    doc.set_layer_props(doc.active_layer(), props, false);
+    let half = at(&doc.render_picture_rgba8(doc.bounds()), 40, 25);
+    assert_eq!(half[..3], [255, 0, 0]);
+    assert!((127..=128).contains(&half[3]), "{half:?}");
+    assert!(doc.undo());
+
+    // Written as a PNG file, the picture keeps that transparency.
+    let path = std::env::temp_dir().join(format!("sharkpaint-sin-fondo-{}.png", std::process::id()));
+    sharkpaint::engine::write_png(&path, 100, 60, &picture).unwrap();
+    let mut reader = png::Decoder::new(std::io::BufReader::new(std::fs::File::open(&path).unwrap())).read_info().unwrap();
+    let mut decoded = vec![0; 100 * 60 * 4];
+    let info = reader.next_frame(&mut decoded).unwrap();
+    std::fs::remove_file(&path).ok();
+    assert_eq!(info.color_type, png::ColorType::Rgba);
+    assert_eq!(decoded, picture);
+
+    // It travels with the project, in a last block that older versions do not read.
+    let mut file = Vec::new();
+    doc.write_to(&mut file).unwrap();
+    let loaded = Document::read_from(&mut file.as_slice()).unwrap();
+    assert!(!loaded.paper_visible);
+    assert_eq!(loaded.render_picture_rgba8(loaded.bounds()), picture);
+    let without = &file[..file.len() - 5];
+    assert_eq!(&file[file.len() - 5..], b"PAPR\0");
+    assert!(Document::read_from(&mut &without[..]).unwrap().paper_visible);
+    // And with a .psd document, where the paper is a layer that is hidden.
+    let mut psd = Vec::new();
+    doc.write_psd(&mut psd).unwrap();
+    let from_psd = read_psd(&psd).unwrap();
+    assert!(!from_psd.paper_visible);
+    assert_eq!(from_psd.layers().len(), 1);
+    assert_eq!(from_psd.render_picture_rgba8(from_psd.bounds()), picture);
+
+    // Hiding it is a step that can be undone; shown, the file is what it always was.
+    assert!(doc.undo());
+    assert!(doc.paper_visible);
+    assert_eq!(doc.render_picture_rgba8(doc.bounds()), flat);
+    let mut plain = Vec::new();
+    doc.write_to(&mut plain).unwrap();
+    assert_eq!(plain, without);
+    assert!(doc.redo());
+    assert!(!doc.paper_visible);
+    // Its colour changes the same way.
+    doc.set_paper([10, 20, 30], true);
+    assert_eq!(pixel(&doc, 80, 50), [10, 20, 30, 255]);
+    assert!(doc.undo());
+    assert_eq!((doc.paper, doc.paper_visible), ([255, 255, 255], false));
+}
+
+#[test]
+fn several_layers_are_moved_transformed_and_flipped_as_one() {
+    let black = [0, 0, 0, 255];
+    let green = [0, 255, 0, 255];
+    let white = [255, 255, 255, 255];
+    // Layers 1 (black, x 10..40) and 3 (green, x 110..140), both y 10..40.
+    let doc = five_layers();
+    let picture = doc.render_rgba8(doc.bounds());
+    let pair = layer_ids(&doc, &[1, 3]);
+
+    // Moved: both go, the others stay, and it is one step.
+    let mut moved = five_layers();
+    moved.begin_move_of(&pair);
+    moved.move_layer_to(5, 8);
+    moved.end_stroke();
+    assert_eq!((pixel(&moved, 12, 12), pixel(&moved, 16, 19)), (white, black));
+    assert_eq!((pixel(&moved, 112, 12), pixel(&moved, 116, 19)), (white, green));
+    assert_eq!(pixel(&moved, 62, 12), [255, 0, 0, 255], "layer 2 is not among them");
+    assert!(moved.undo());
+    assert_eq!(moved.render_rgba8(moved.bounds()), picture);
+    assert!(moved.redo());
+    assert_eq!(pixel(&moved, 116, 19), green);
+
+    // Transformed: one box around the two, and one change for both.
+    let mut scaled = five_layers();
+    assert_eq!(scaled.begin_transform_of(&pair), Some(IRect::new(10, 10, 140, 40)));
+    scaled.set_transform(LayerTransform { scale: (0.5, 0.5), rotation: 0.0, offset: (0.0, 0.0) });
+    // Half the size about (75, 25): black now x 42.5..57.5, green x 92.5..107.5, y 17.5..32.5.
+    assert_eq!((pixel(&scaled, 50, 25), pixel(&scaled, 100, 25)), (black, green));
+    assert_eq!((pixel(&scaled, 20, 25), pixel(&scaled, 125, 25), pixel(&scaled, 50, 12)), (white, white, white));
+    assert_eq!(pixel(&scaled, 75, 25), [255, 0, 0, 255], "layer 2 stays where it was");
+    scaled.end_stroke();
+    assert!(!scaled.is_transforming());
+    assert!(scaled.undo());
+    assert_eq!(scaled.render_rgba8(scaled.bounds()), picture);
+    assert!(!scaled.undo() || scaled.render_rgba8(scaled.bounds()) != picture, "it was a single step");
+    // Cancelled, nothing is left of it.
+    let mut cancelled = five_layers();
+    cancelled.begin_transform_of(&pair);
+    cancelled.set_transform(LayerTransform { scale: (2.0, 1.0), rotation: 0.3, offset: (4.0, 0.0) });
+    cancelled.cancel_stroke();
+    assert_eq!(cancelled.render_rgba8(cancelled.bounds()), picture);
+    assert!(!cancelled.can_undo() || { cancelled.undo(); cancelled.render_rgba8(cancelled.bounds()) != picture });
+
+    // Flipped: each about the middle of the canvas (x = 125), as one step.
+    // Layer 1 lands under layer 5, so the top two are hidden to see it.
+    let mut flipped = five_layers();
+    for index in [3, 4] {
+        let mut props = flipped.layers()[index].props.clone();
+        props.visible = false;
+        flipped.set_layer_props(index, props, false);
+    }
+    let shown = flipped.render_rgba8(flipped.bounds());
+    let pair_low = layer_ids(&flipped, &[1, 2]);
+    assert!(flipped.flip_of(&pair_low, true));
+    // Black from x 10..40 to 210..240; red from 60..90 to 160..190.
+    assert_eq!((pixel(&flipped, 225, 25), pixel(&flipped, 175, 25)), (black, [255, 0, 0, 255]));
+    assert_eq!((pixel(&flipped, 25, 25), pixel(&flipped, 75, 25), pixel(&flipped, 125, 25)), (white, white, green));
+    assert!(flipped.undo());
+    assert_eq!(flipped.render_rgba8(flipped.bounds()), shown);
+
+    // With a selection, only what is selected on each of them changes.
+    let mut part = five_layers();
+    part.select_polygon(&[(0.0, 0.0), (250.0, 0.0), (250.0, 25.0), (0.0, 25.0)]);
+    assert_eq!(part.begin_transform_of(&pair), Some(IRect::new(10, 10, 140, 25)));
+    part.set_transform(LayerTransform { scale: (1.0, 1.0), rotation: 0.0, offset: (0.0, -8.0) });
+    part.end_stroke();
+    assert_eq!((pixel(&part, 25, 5), pixel(&part, 125, 5)), (black, green));
+    assert_eq!((pixel(&part, 25, 21), pixel(&part, 25, 30), pixel(&part, 125, 30)), (white, black, green));
+    assert!(part.selection().is_none());
+    assert!(part.undo());
+    assert_eq!(part.render_rgba8(part.bounds()), picture);
+
+    // A layer that cannot be reshaped stops all of them, and is named.
+    let mut masked = five_layers();
+    masked.set_active_layer(2);
+    assert!(masked.add_mask());
+    let before = masked.render_rgba8(masked.bounds());
+    assert_eq!(masked.fixed_among(&pair).map(|layer| layer.props.name.clone()), Some("Capa 3".to_owned()));
+    assert!(masked.fixed_among(&layer_ids(&masked, &[1, 2])).is_none());
+    assert_eq!(masked.begin_transform_of(&pair), None);
+    assert!(!masked.flip_of(&pair, false));
+    assert_eq!(masked.render_rgba8(masked.bounds()), before);
+    // But it can be moved, its mask with it.
+    masked.begin_move_of(&pair);
+    masked.move_layer_to(0, 6);
+    masked.end_stroke();
+    assert_eq!((pixel(&masked, 25, 12), pixel(&masked, 125, 12), pixel(&masked, 125, 43)), (white, white, green));
+    assert!(masked.undo());
+    assert_eq!(masked.render_rgba8(masked.bounds()), before);
+}
