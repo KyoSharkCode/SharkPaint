@@ -57,6 +57,8 @@ pub struct Settings {
     pub fold_color: bool,
     /// The settings of the layer in hand are folded away.
     pub fold_properties: bool,
+    /// Ask GitHub for the latest version every time SharkPaint opens.
+    pub check_updates: bool,
 }
 
 impl Default for Settings {
@@ -69,6 +71,7 @@ impl Default for Settings {
             autosave_minutes: DEFAULT_AUTOSAVE_MINUTES,
             fold_color: false,
             fold_properties: false,
+            check_updates: true,
         }
     }
 }
@@ -143,6 +146,11 @@ fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 /// Where the drawing is saved automatically, to recover it after a crash.
+/// Where the installer of a new version is downloaded, until it is used.
+pub fn update_folder() -> Option<PathBuf> {
+    config_dir().map(|dir| dir.join("actualizacion"))
+}
+
 pub fn recovery_path() -> Option<PathBuf> {
     Some(config_dir()?.join("recuperacion.spaint"))
 }
@@ -171,6 +179,7 @@ impl Settings {
             self.fold_properties
         );
         text.push_str(&format!("idioma={}\n", self.language.code()));
+        text.push_str(&format!("actualizaciones={}\n", self.check_updates));
         for (tool, key) in &self.tool_keys {
             text.push_str(&format!("tecla.{tool}={key}\n"));
         }
@@ -199,6 +208,8 @@ impl Settings {
                 }
                 "plegado.color" => settings.fold_color = value.trim() == "true",
                 "plegado.propiedades" => settings.fold_properties = value.trim() == "true",
+                // On unless it was switched off.
+                "actualizaciones" => settings.check_updates = value.trim() != "false",
                 key => {
                     if let Some(tool) = key.strip_prefix("tecla.") {
                         settings.tool_keys.push((tool.to_owned(), value.trim().to_owned()));
@@ -237,6 +248,7 @@ mod tests {
             autosave_minutes: 10,
             fold_color: true,
             fold_properties: false,
+            check_updates: false,
         };
         assert_eq!(Settings::from_text(&settings.to_text()), settings);
         let messy = "paleta=ff0080,zzzzzz,12\nalgo raro\notra=cosa\ntecla.pincel= Q \n";
@@ -255,6 +267,9 @@ mod tests {
         // Panels are shown unless they were left folded.
         assert!(!Settings::from_text("").fold_color && !Settings::from_text("plegado.color=quizá\n").fold_color);
         assert!(Settings::from_text("plegado.propiedades=true\n").fold_properties);
+        // New versions are looked for unless that was switched off.
+        assert!(Settings::from_text("").check_updates && Settings::from_text("actualizaciones=quizá\n").check_updates);
+        assert!(!Settings::from_text("actualizaciones=false\n").check_updates);
     }
 
     /// A folder of its own for one test, emptied first.

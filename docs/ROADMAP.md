@@ -7,7 +7,7 @@ Cada versión sale de pocos puntos. El orden puede cambiar con el feedback nuevo
 no tiene versión («Más adelante») todavía no tiene fecha. La página de descarga lo muestra
 en `web/roadmap.html`: al cambiar este archivo, actualizar también esa página.
 
-Última actualización: 2026-12-20.
+Última actualización: 2026-12-21.
 
 ---
 
@@ -18,13 +18,9 @@ en `web/roadmap.html`: al cambiar este archivo, actualizar también esa página.
 |----------|--------|
 | SharkPaint en español e inglés (la app, el instalador y la web), con el idioma de Windows por defecto y un ajuste para cambiarlo. | Grande |
 | Igual que el resto de apps Shark: carpeta «SharkApps» en el menú Inicio, interfaz pulida con el tema de la familia, ventana «Acerca de» y documentos al día. | Medio |
+| Al abrir, SharkPaint busca si hay una versión nueva y te avisa; con un clic la descarga, la comprueba y la instala. Se puede desactivar. | Medio |
 
-### 0.2.2 · Se actualiza sola
-| Qué trae | Tamaño |
-|----------|--------|
-| Al abrir, SharkPaint busca si hay una versión nueva, la descarga, la comprueba y la instala. Se puede desactivar. | Medio |
-
-### 0.2.3 · Capas, lo que falta
+### 0.2.2 · Capas, lo que falta
 | Qué trae | Tamaño |
 |----------|--------|
 | Combinar todo lo visible en una capa y acoplar el dibujo entero. | Pequeño |
@@ -33,38 +29,38 @@ en `web/roadmap.html`: al cambiar este archivo, actualizar también esa página.
 | Mandar una capa arriba o abajo del todo; subir, bajar y ocultar varias capas a la vez. | Medio |
 | Seleccionar varias capas solo con el lápiz, sin teclado. | Pequeño |
 
-### 0.2.4 · Selección y transformación
+### 0.2.3 · Selección y transformación
 | Qué trae | Tamaño |
 |----------|--------|
 | Crear una selección con la forma de lo que hay en una capa. | Pequeño |
 | Transformar y voltear capas con máscara y capas de texto. | Medio |
 | La lista de capas se desplaza sola al arrastrar una capa hasta el borde. | Pequeño |
 
-### 0.2.5 · Máscaras a fondo
+### 0.2.4 · Máscaras a fondo
 | Qué trae | Tamaño |
 |----------|--------|
 | Relleno, formas y selección sobre la máscara, no solo el pincel y el borrador. | Medio |
 | Las máscaras viajan en los documentos `.psd`, al abrir y al exportar. | Medio |
 
-### 0.2.6 · Simetría
+### 0.2.5 · Simetría
 | Qué trae | Tamaño |
 |----------|--------|
 | La simetría se guarda con el proyecto. | Pequeño |
 | Simetría radial, con el número de ejes que elijas. | Medio |
 
-### 0.2.7 · Texto
+### 0.2.6 · Texto
 | Qué trae | Tamaño |
 |----------|--------|
 | Alineación del texto: izquierda, centro y derecha. | Pequeño |
 | Interlineado y espacio entre letras. | Pequeño |
 
-### 0.2.8 · Pinceles
+### 0.2.7 · Pinceles
 | Qué trae | Tamaño |
 |----------|--------|
 | Importar papeles propios para la textura de los pinceles. | Medio |
 | Guardar y cargar tu biblioteca de pinceles, para llevarla a otro equipo. | Pequeño |
 
-### 0.2.9 · Otros formatos
+### 0.2.8 · Otros formatos
 | Qué trae | Tamaño |
 |----------|--------|
 | Abrir y guardar documentos `.ora`. | Medio |

@@ -45,7 +45,8 @@ Compression=lzma2/max
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-; Cierra SharkPaint si está abierto (al actualizar).
+; Cierra SharkPaint si está abierto (al actualizar). Cuando se actualiza sola, SharkPaint
+; ya se ha cerrado antes de lanzar este instalador, tras preguntar por el dibujo sin guardar.
 CloseApplications=yes
 RestartApplications=no
 ChangesAssociations=yes
@@ -89,6 +90,6 @@ Root: HKA; Subkey: "Software\Classes\SharkPaint.Proyecto\DefaultIcon"; ValueType
 Root: HKA; Subkey: "Software\Classes\SharkPaint.Proyecto\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\SharkPaint.exe"" ""%1"""
 
 [Run]
-; Sin skipifsilent: también se abre tras una instalación silenciosa, como SharkCut
-; (así la instala el instalador del conjunto de aplicaciones Shark).
+; Sin skipifsilent: también se abre tras una instalación silenciosa. Así vuelve a abrirse
+; cuando SharkPaint se actualiza sola (src/update.rs) y cuando la instala SharkTools.
 Filename: "{app}\SharkPaint.exe"; Description: "{cm:Abrir}"; Flags: nowait postinstall
