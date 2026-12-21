@@ -38,6 +38,8 @@ corrige aquí.
     de SharkTools) y los propios. `icons.rs`: iconos de trazo; los de la familia llevan
     el mismo nombre que en el `Trazos.qml` de SharkCut.
   - `brushes.rs`: la biblioteca de pinceles. `settings.rs`: ajustes y carpeta de datos.
+  - `i18n.rs` (en la biblioteca, porque el motor también pone nombres): los idiomas,
+    copiado de SharkTools. Ver «Idiomas».
   - `dpi_fix.rs`: lo propio de Windows al mover la ventana entre pantallas.
 
 ## Datos
@@ -52,6 +54,25 @@ corrige aquí.
 - Los proyectos son archivos `.spaint`, donde elija quien dibuja. Un cambio de formato no
   debe impedir abrir los proyectos ya guardados.
 
+## Idiomas
+- Español (el principal) e inglés. Los demás idiomas de la familia no se añaden hasta que
+  Kyo lo diga; entonces `tr` pasa a tablas por idioma, igual en todas las apps.
+- Todo texto que se ve se escribe en los dos idiomas: `tr("Capas", "Layers")` y, si lleva
+  valores, `trfmt!("Capa {}", "Layer {}", n)` (la macro es de SharkPaint; elige el texto
+  y hace el `format!`). Las tablas con nombres guardan el par y lo traducen al mostrarlo.
+- Idioma por defecto, el de Windows (inglés si no es español). Se cambia en Editar →
+  Preferencias y se guarda como `idioma=auto|es|en`; `main.rs` lo fija antes de abrir la
+  ventana y `App::set_language` lo cambia al momento.
+- Los nombres que ya tiene un documento o una biblioteca guardada no se traducen: solo
+  salen en el idioma elegido los que se crean a partir de entonces (capas, grupos) y los
+  de los pinceles, puntas y papeles incluidos. Los identificadores guardados (atajos,
+  puntas, papeles, la capa «Papel» de los `.psd`) no cambian con el idioma.
+- El instalador lleva español e inglés (`[Languages]` y `{cm:…}`).
+- La web sigue el modelo de SharkDown: cada texto en un elemento `.es` y otro `.en`,
+  botones ES/EN, `?lang=en`, por defecto el idioma del navegador y nada guardado.
+  `web/idioma.js` lo hace en las páginas hermanas; `index.html` lleva su propio guion
+  porque también traduce los textos de la versión.
+
 ## Reparto y web
 - `installer/SharkPaint.iss` (Inno Setup, por usuario; el `AppId` no cambia nunca). Asocia
   los `.spaint` y deja el acceso directo en la carpeta «SharkApps» del menú Inicio.
@@ -60,14 +81,14 @@ corrige aquí.
   novedades de `docs/novedades/X.Y.Z.md`. `cargo about` genera
   `licenses/crates-rust.html` (`about.toml`, `tools/licencias/crates.hbs`).
 - `web/` (marca Marea Nocturna) se publica con `.github/workflows/pages.yml`.
-  `web/privacidad.html` repite `PRIVACIDAD.md` y `web/roadmap.html` repite
-  `docs/ROADMAP.md`: cambiar los dos a la vez.
+  `web/privacidad.html` repite `PRIVACIDAD.md` (sus dos idiomas) y `web/roadmap.html`
+  repite `docs/ROADMAP.md` y añade su traducción al inglés: cambiar los dos a la vez.
 - La ficha de SharkPaint en SharkTools vive en el `catalogo.json` de ese repositorio; no
   se toca desde aquí.
 
 ## Reglas
 - Los comentarios del código, en inglés. Los textos de la interfaz, en español claro y en
-  segunda persona.
+  segunda persona, y con su inglés al lado (`tr`).
 - Ko-fi solo en la web de descarga; nunca en la aplicación ni en el README.
 - No se nombran programas de terceros en textos públicos: se describe el formato o el
   comportamiento («documentos .psd», «pinceles .abr»).

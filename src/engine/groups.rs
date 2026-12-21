@@ -5,6 +5,7 @@
 //! one rule: the layers inside a group, at any depth, are next to each other
 //! in the stack. Every operation here keeps it.
 
+use crate::trfmt;
 use super::document::Document;
 use std::sync::Arc;
 
@@ -147,7 +148,7 @@ impl Document {
         LayerGroup {
             id: self.next_version(),
             parent,
-            name: format!("Grupo {}", self.groups.len() + 1),
+            name: trfmt!("Grupo {}", "Group {}", self.groups.len() + 1),
             visible: true,
             opacity: 1.0,
             blend: BlendMode::Normal,
@@ -413,7 +414,7 @@ impl Document {
             let mut copy = group.clone();
             copy.id = id;
             if whole.contains(&group.id) {
-                copy.name = format!("{} copia", copy.name);
+                copy.name = trfmt!("{} copia", "{} copy", copy.name);
             } else {
                 copy.parent = twin(group.parent).unwrap_or(group.parent);
             }
@@ -446,7 +447,7 @@ impl Document {
                 copy.group = twin(copy.group).unwrap_or(copy.group);
                 waiting.push(copy);
             } else {
-                copy.props.name = format!("{} copia", copy.props.name);
+                copy.props.name = trfmt!("{} copia", "{} copy", copy.props.name);
                 copied.push((original, copy.id));
                 self.layers.push(copy);
             }

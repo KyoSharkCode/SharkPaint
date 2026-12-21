@@ -7,6 +7,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use sharkpaint::i18n::tr;
 use sharkpaint::engine::{
     builtin_papers, builtin_tips, read_abr, BlendMode, BrushPreset, BrushSettings, BrushTip, PaperTexture, TipImage,
 };
@@ -62,7 +63,8 @@ impl BrushLibrary {
                 // since, without touching the ones already there.
                 if version < LIBRARY_VERSION {
                     for brush in library.default_brushes() {
-                        if !brushes.iter().any(|b| b.name == brush.name) {
+                        // Whichever language the library was first made in.
+                        if !brushes.iter().any(|b| same_default(&b.name, &brush.name)) {
                             brushes.push(brush);
                         }
                     }
@@ -256,8 +258,13 @@ impl BrushLibrary {
                 ..BrushSettings::round(40.0)
             }),
         ]);
+        // Named above in Spanish, which is what the table of defaults goes by;
+        // shown in the language of the interface.
         for brush in &mut brushes {
             brush.category = default_category(&brush.name).to_owned();
+            if let Some(default) = default_named(&brush.name) {
+                brush.name = tr(default.0, default.1).to_owned();
+            }
         }
         brushes
     }
@@ -408,7 +415,7 @@ impl BrushLibrary {
             added += 1;
         }
         if added == 0 {
-            return Err("el archivo no contiene pinceles que se puedan usar".into());
+            return Err(tr("el archivo no contiene pinceles que se puedan usar", "the file has no brushes that can be used").into());
         }
         Ok(added)
     }
@@ -420,7 +427,7 @@ impl BrushLibrary {
         let used: Vec<(usize, usize)> =
             (0..h).flat_map(|y| (0..w).map(move |x| (x, y))).filter(|&(x, y)| coverage[y * w + x] > 8).collect();
         if used.is_empty() {
-            return Err("la imagen está vacía: no hay nada que usar como punta".into());
+            return Err(tr("la imagen está vacía: no hay nada que usar como punta", "the image is empty: there is nothing to use as a tip").into());
         }
         let (x0, x1) = (used.iter().map(|p| p.0).min().unwrap(), used.iter().map(|p| p.0).max().unwrap());
         let (y0, y1) = (used.iter().map(|p| p.1).min().unwrap(), used.iter().map(|p| p.1).max().unwrap());
@@ -458,16 +465,62 @@ impl BrushLibrary {
 }
 
 /// Group for brushes the user makes.
-pub const OWN_CATEGORY: &str = "Mis pinceles";
+pub fn own_category() -> &'static str {
+    tr("Mis pinceles", "My brushes")
+}
+
+/// The groups the brushes of a new installation come in.
+#[derive(Clone, Copy)]
+enum DefaultGroup {
+    Basic,
+    Dry,
+    Mixing,
+    Effects,
+}
+
+/// The brushes a new installation has: name in Spanish, name in English and
+/// group. A library keeps the names it was saved with, so a brush is told to
+/// be one of these by either name.
+const DEFAULTS: [(&str, &str, DefaultGroup); 19] = [
+    ("Lápiz", "Pencil", DefaultGroup::Basic),
+    ("Tinta", "Ink", DefaultGroup::Basic),
+    ("Marcador", "Marker", DefaultGroup::Basic),
+    ("Aerógrafo", "Airbrush", DefaultGroup::Basic),
+    ("Pluma", "Nib pen", DefaultGroup::Basic),
+    ("Caligrafía", "Calligraphy", DefaultGroup::Basic),
+    ("Carboncillo", "Charcoal", DefaultGroup::Dry),
+    ("Pincel seco", "Dry brush", DefaultGroup::Dry),
+    ("Pastel", "Pastel", DefaultGroup::Dry),
+    ("Crayón", "Crayon", DefaultGroup::Dry),
+    ("Tiza", "Chalk", DefaultGroup::Dry),
+    ("Óleo", "Oil", DefaultGroup::Mixing),
+    ("Acuarela", "Watercolour", DefaultGroup::Mixing),
+    ("Difuminador", "Blender", DefaultGroup::Mixing),
+    ("Dedo", "Finger", DefaultGroup::Mixing),
+    ("Cabello", "Hair", DefaultGroup::Effects),
+    ("Salpicadura", "Spatter", DefaultGroup::Effects),
+    ("Hojas", "Leaves", DefaultGroup::Effects),
+    ("Estrellas", "Stars", DefaultGroup::Effects),
+];
+
+/// The default brush that goes by this name in either language.
+fn default_named(name: &str) -> Option<&'static (&'static str, &'static str, DefaultGroup)> {
+    DEFAULTS.iter().find(|default| default.0 == name || default.1 == name)
+}
+
+/// Whether two names are the same default brush, whatever language each is in.
+fn same_default(a: &str, b: &str) -> bool {
+    a == b || default_named(a).is_some_and(|default| default.0 == b || default.1 == b)
+}
 
 /// The group a brush belongs to when none was saved with it.
 fn default_category(name: &str) -> &'static str {
-    match name {
-        "Lápiz" | "Tinta" | "Marcador" | "Aerógrafo" | "Pluma" | "Caligrafía" => "Básicos",
-        "Carboncillo" | "Pincel seco" | "Pastel" | "Crayón" | "Tiza" => "Técnicas en seco",
-        "Óleo" | "Acuarela" | "Difuminador" | "Dedo" => "Mezcla",
-        "Cabello" | "Salpicadura" | "Hojas" | "Estrellas" => "Efectos",
-        _ => OWN_CATEGORY,
+    match default_named(name).map(|default| default.2) {
+        Some(DefaultGroup::Basic) => tr("Básicos", "Basics"),
+        Some(DefaultGroup::Dry) => tr("Técnicas en seco", "Dry media"),
+        Some(DefaultGroup::Mixing) => tr("Mezcla", "Blending"),
+        Some(DefaultGroup::Effects) => tr("Efectos", "Effects"),
+        None => own_category(),
     }
 }
 

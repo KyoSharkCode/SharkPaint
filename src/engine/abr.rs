@@ -9,6 +9,9 @@
 //! to 10 keep the pictures in a `samp` block and the settings in a `desc`
 //! block, linked by an identifier.
 
+use crate::i18n::tr;
+use crate::trfmt;
+
 /// One brush tip read from a file.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AbrBrush {
@@ -70,7 +73,7 @@ struct Reader<'a> {
 
 impl<'a> Reader<'a> {
     fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
-        let end = self.at.checked_add(n).filter(|&end| end <= self.data.len()).ok_or("el archivo está incompleto")?;
+        let end = self.at.checked_add(n).filter(|&end| end <= self.data.len()).ok_or(tr("el archivo está incompleto", "the file is incomplete"))?;
         let bytes = &self.data[self.at..end];
         self.at = end;
         Ok(bytes)
@@ -95,16 +98,16 @@ impl<'a> Reader<'a> {
 /// Reads every brush in a `.abr` file, in the order the file lists them.
 pub fn read_abr(data: &[u8]) -> Result<Vec<AbrBrush>, String> {
     let mut r = Reader { data, at: 0 };
-    let version = r.u16().map_err(|_| "no es un archivo de pinceles .abr")?;
-    let count = r.u16().map_err(|_| "no es un archivo de pinceles .abr")?;
+    let version = r.u16().map_err(|_| tr("no es un archivo de pinceles .abr", "it is not an .abr brush file"))?;
+    let count = r.u16().map_err(|_| tr("no es un archivo de pinceles .abr", "it is not an .abr brush file"))?;
     let brushes = match version {
         1 | 2 => read_flat(&mut r, version, count)?,
         6..=10 if count == 1 || count == 2 => read_blocks(&mut r, count)?,
-        6..=10 => return Err(format!("versión {version}.{count} del formato no reconocida")),
-        _ => return Err("no es un archivo de pinceles .abr".into()),
+        6..=10 => return Err(trfmt!("versión {version}.{count} del formato no reconocida", "version {version}.{count} of the format is not recognised")),
+        _ => return Err(tr("no es un archivo de pinceles .abr", "it is not an .abr brush file").into()),
     };
     if brushes.is_empty() {
-        return Err("el archivo no contiene pinceles".into());
+        return Err(tr("el archivo no contiene pinceles", "the file has no brushes").into());
     }
     Ok(brushes)
 }
@@ -152,7 +155,7 @@ fn read_flat_brush(r: &mut Reader, version: u16) -> Result<AbrBrush, String> {
     let spacing = r.u16()?;
     let name = if version == 2 {
         let chars = r.u32()? as usize;
-        Some(utf16(r.take(chars.checked_mul(2).ok_or("nombre dañado")?)?)).filter(|n| !n.is_empty())
+        Some(utf16(r.take(chars.checked_mul(2).ok_or(tr("nombre dañado", "damaged name"))?)?)).filter(|n| !n.is_empty())
     } else {
         None
     };
@@ -160,7 +163,7 @@ fn read_flat_brush(r: &mut Reader, version: u16) -> Result<AbrBrush, String> {
     r.take(8)?; // bounds, short form
     let (width, height, depth, compressed) = picture_header(r)?;
     if depth != 8 {
-        return Err("profundidad no admitida".into());
+        return Err(tr("profundidad no admitida", "unsupported depth").into());
     }
     let coverage = picture(r, width, height, depth, compressed)?;
     Ok(AbrBrush {
@@ -306,7 +309,7 @@ fn tree_name(r: &mut Reader) -> Result<String, String> {
 
 fn tree_text(r: &mut Reader) -> Result<String, String> {
     let chars = r.u32()? as usize;
-    Ok(utf16(r.take(chars.checked_mul(2).ok_or("texto dañado")?)?))
+    Ok(utf16(r.take(chars.checked_mul(2).ok_or(tr("texto dañado", "damaged text"))?)?))
 }
 
 fn tree_object(r: &mut Reader, depth: u32) -> Result<Value, String> {
@@ -323,7 +326,7 @@ fn tree_object(r: &mut Reader, depth: u32) -> Result<Value, String> {
 
 fn tree_value(r: &mut Reader, depth: u32) -> Result<Value, String> {
     if depth > 40 {
-        return Err("ajustes demasiado anidados".into());
+        return Err(tr("ajustes demasiado anidados", "settings nested too deep").into());
     }
     Ok(match r.take(4)? {
         b"Objc" | b"GlbO" => tree_object(r, depth + 1)?,
@@ -362,7 +365,7 @@ fn tree_value(r: &mut Reader, depth: u32) -> Result<Value, String> {
             tree_name(r)?;
             Value::Other
         }
-        _ => return Err("ajuste de tipo desconocido".into()),
+        _ => return Err(tr("ajuste de tipo desconocido", "setting of an unknown type").into()),
     })
 }
 
@@ -406,11 +409,11 @@ fn picture_header(r: &mut Reader) -> Result<(usize, usize, u16, bool), String> {
     let compressed = match r.u8()? {
         0 => false,
         1 => true,
-        _ => return Err("compresión desconocida".into()),
+        _ => return Err(tr("compresión desconocida", "unknown compression").into()),
     };
     let (width, height) = (right - left, bottom - top);
     if width < 1 || height < 1 || width > MAX_SIDE || height > MAX_SIDE || (depth != 8 && depth != 16) {
-        return Err("medidas de la punta fuera de rango".into());
+        return Err(tr("medidas de la punta fuera de rango", "tip size out of range").into());
     }
     Ok((width as usize, height as usize, depth, compressed))
 }

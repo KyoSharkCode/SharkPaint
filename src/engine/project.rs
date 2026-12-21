@@ -98,6 +98,7 @@
 //!            is hidden there, 0..=32768
 //! ```
 
+use crate::i18n::tr;
 use std::fs::File;
 use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::Path;
@@ -317,15 +318,15 @@ impl Document {
         let mut magic = [0u8; 8];
         r.read_exact(&mut magic)?;
         if &magic != MAGIC {
-            return Err(invalid("no es un proyecto de SharkPaint"));
+            return Err(invalid(tr("no es un proyecto de SharkPaint", "it is not a SharkPaint project")));
         }
         let version = read_u32(r)?;
         if version != VERSION {
-            return Err(invalid("el proyecto se guardó con una versión más reciente de SharkPaint"));
+            return Err(invalid(tr("el proyecto se guardó con una versión más reciente de SharkPaint", "the project was saved with a newer version of SharkPaint")));
         }
         let (width, height) = (read_u32(r)?, read_u32(r)?);
         if width == 0 || height == 0 || width > MAX_SIDE || height > MAX_SIDE {
-            return Err(invalid("tamaño de lienzo no válido"));
+            return Err(invalid(tr("tamaño de lienzo no válido", "invalid canvas size")));
         }
         let (width, height) = (width as usize, height as usize);
         let mut paper = [0u8; 3];
@@ -333,7 +334,7 @@ impl Document {
         let layer_count = read_u32(r)? as usize;
         let active = read_u32(r)? as usize;
         if layer_count == 0 || layer_count > 4096 || active >= layer_count {
-            return Err(invalid("lista de capas no válida"));
+            return Err(invalid(tr("lista de capas no válida", "invalid list of layers")));
         }
 
         let mut layers = Vec::with_capacity(layer_count);
@@ -341,11 +342,11 @@ impl Document {
         for _ in 0..layer_count {
             let name_len = read_u32(r)? as usize;
             if name_len > 4096 {
-                return Err(invalid("nombre de capa no válido"));
+                return Err(invalid(tr("nombre de capa no válido", "invalid layer name")));
             }
             let mut name = vec![0u8; name_len];
             r.read_exact(&mut name)?;
-            let name = String::from_utf8(name).map_err(|_| invalid("nombre de capa no válido"))?;
+            let name = String::from_utf8(name).map_err(|_| invalid(tr("nombre de capa no válido", "invalid layer name")))?;
             let (flags, opacity, blend) = (read_u8(r)?, read_u16(r)?, read_u8(r)?);
 
             let mut layer = Layer::new(width, height, name);
@@ -354,16 +355,16 @@ impl Document {
             layer.props.clip = flags & 4 != 0;
             layer.props.reference = flags & 8 != 0;
             layer.props.opacity = (opacity as f32 / ONE as f32).min(1.0);
-            layer.props.blend = BlendMode::from_id(blend).ok_or_else(|| invalid("modo de fusión desconocido"))?;
+            layer.props.blend = BlendMode::from_id(blend).ok_or_else(|| invalid(tr("modo de fusión desconocido", "unknown blend mode")))?;
             let tile_count = read_u32(r)? as usize;
             if tile_count > layer.tiles.len() {
-                return Err(invalid("número de mosaicos no válido"));
+                return Err(invalid(tr("número de mosaicos no válido", "invalid number of tiles")));
             }
             for _ in 0..tile_count {
                 let idx = read_u32(r)? as usize;
                 let size = read_u32(r)? as u64;
                 if idx >= layer.tiles.len() || size > 2 * TILE_BYTES as u64 + 1024 {
-                    return Err(invalid("mosaico no válido"));
+                    return Err(invalid(tr("mosaico no válido", "invalid tile")));
                 }
                 let mut decoder = ZlibDecoder::new(r.by_ref().take(size));
                 decoder.read_exact(&mut raw)?;
@@ -401,19 +402,19 @@ impl Document {
             if &magic == GROUPS_MAGIC && groups.is_empty() {
                 let count = read_u32(r)?;
                 if count > 4096 {
-                    return Err(invalid("lista de grupos no válida"));
+                    return Err(invalid(tr("lista de grupos no válida", "invalid list of groups")));
                 }
                 for place in 1..=count {
                     let name_len = read_u32(r)? as usize;
                     if name_len > 4096 {
-                        return Err(invalid("nombre de grupo no válido"));
+                        return Err(invalid(tr("nombre de grupo no válido", "invalid group name")));
                     }
                     let mut name = vec![0u8; name_len];
                     r.read_exact(&mut name)?;
-                    let name = String::from_utf8(name).map_err(|_| invalid("nombre de grupo no válido"))?;
+                    let name = String::from_utf8(name).map_err(|_| invalid(tr("nombre de grupo no válido", "invalid group name")))?;
                     let flags = read_u8(r)?;
                     let opacity = read_u16(r)?.min(ONE as u16) as f32 / ONE as f32;
-                    let blend = BlendMode::from_id(read_u8(r)?).ok_or_else(|| invalid("modo de fusión de grupo no válido"))?;
+                    let blend = BlendMode::from_id(read_u8(r)?).ok_or_else(|| invalid(tr("modo de fusión de grupo no válido", "invalid group blend mode")))?;
                     groups.push(LayerGroup {
                         id: place as u64,
                         parent: 0,
@@ -427,7 +428,7 @@ impl Document {
                 for layer in &mut layers {
                     let place = read_u32(r)?;
                     if place > count {
-                        return Err(invalid("grupo de capa no válido"));
+                        return Err(invalid(tr("grupo de capa no válido", "invalid group for a layer")));
                     }
                     layer.group = place as u64;
                 }
@@ -437,12 +438,12 @@ impl Document {
                 parents_read = true;
                 let count = read_u32(r)? as usize;
                 if count != groups.len() {
-                    return Err(invalid("lista de grupos no válida"));
+                    return Err(invalid(tr("lista de grupos no válida", "invalid list of groups")));
                 }
                 for group in &mut groups {
                     let place = read_u32(r)? as usize;
                     if place > count {
-                        return Err(invalid("grupo no válido"));
+                        return Err(invalid(tr("grupo no válido", "invalid group")));
                     }
                     // Groups are numbered from one in the order they were listed.
                     group.parent = place as u64;
@@ -453,7 +454,7 @@ impl Document {
                 masks_read = true;
                 let count = read_u32(r)? as usize;
                 if count > layers.len() {
-                    return Err(invalid("lista de máscaras no válida"));
+                    return Err(invalid(tr("lista de máscaras no válida", "invalid list of masks")));
                 }
                 // Stretches hidden outright share one tile.
                 let mut hidden: Option<Arc<Tile>> = None;
@@ -462,17 +463,17 @@ impl Document {
                     let index = read_u32(r)? as usize;
                     let enabled = read_u8(r)? & 1 != 0;
                     let stored = read_u32(r)? as usize;
-                    let layer = layers.get_mut(index).ok_or_else(|| invalid("capa de máscara no válida"))?;
+                    let layer = layers.get_mut(index).ok_or_else(|| invalid(tr("capa de máscara no válida", "invalid layer for a mask")))?;
                     let mut mask = Layer::new(layer.width, layer.height, "máscara");
                     mask.props.visible = enabled;
                     if stored > mask.tiles.len() {
-                        return Err(invalid("máscara no válida"));
+                        return Err(invalid(tr("máscara no válida", "invalid mask")));
                     }
                     for _ in 0..stored {
                         let place = read_u32(r)? as usize;
                         let size = read_u32(r)? as u64;
                         if place >= mask.tiles.len() {
-                            return Err(invalid("máscara no válida"));
+                            return Err(invalid(tr("máscara no válida", "invalid mask")));
                         }
                         let mut decoder = ZlibDecoder::new(r.by_ref().take(size));
                         decoder.read_exact(&mut values)?;
@@ -502,7 +503,7 @@ impl Document {
                 texts_read = true;
                 let count = read_u32(r)? as usize;
                 if count > layers.len() {
-                    return Err(invalid("lista de textos no válida"));
+                    return Err(invalid(tr("lista de textos no válida", "invalid list of texts")));
                 }
                 for _ in 0..count {
                     let index = read_u32(r)? as usize;
@@ -513,17 +514,17 @@ impl Document {
                     let mut string = |limit: usize| -> io::Result<String> {
                         let length = read_u32(r)? as usize;
                         if length > limit {
-                            return Err(invalid("texto no válido"));
+                            return Err(invalid(tr("texto no válido", "invalid text")));
                         }
                         let mut bytes = vec![0u8; length];
                         r.read_exact(&mut bytes)?;
-                        String::from_utf8(bytes).map_err(|_| invalid("texto no válido"))
+                        String::from_utf8(bytes).map_err(|_| invalid(tr("texto no válido", "invalid text")))
                     };
                     let font = string(1024)?;
                     let content = string(1 << 20)?;
-                    let layer = layers.get_mut(index).ok_or_else(|| invalid("capa de texto no válida"))?;
+                    let layer = layers.get_mut(index).ok_or_else(|| invalid(tr("capa de texto no válida", "invalid layer for a text")))?;
                     if !size.is_finite() || size <= 0.0 {
-                        return Err(invalid("tamaño de texto no válido"));
+                        return Err(invalid(tr("tamaño de texto no válido", "invalid text size")));
                     }
                     layer.text = Some(TextSpec { content, font, size, color, x, y });
                 }
@@ -534,19 +535,19 @@ impl Document {
             }
             let count = read_u32(r)?;
             if count > 1024 {
-                return Err(invalid("lista de referencias no válida"));
+                return Err(invalid(tr("lista de referencias no válida", "invalid list of references")));
             }
             for _ in 0..count {
                 let name_len = read_u32(r)? as usize;
                 if name_len > 4096 {
-                    return Err(invalid("nombre de referencia no válido"));
+                    return Err(invalid(tr("nombre de referencia no válido", "invalid reference name")));
                 }
                 let mut name = vec![0u8; name_len];
                 r.read_exact(&mut name)?;
-                let name = String::from_utf8(name).map_err(|_| invalid("nombre de referencia no válido"))?;
+                let name = String::from_utf8(name).map_err(|_| invalid(tr("nombre de referencia no válido", "invalid reference name")))?;
                 let (w, h, size) = (read_u32(r)?, read_u32(r)?, read_u32(r)? as u64);
                 if w == 0 || h == 0 || w > MAX_REFERENCE_SIDE || h > MAX_REFERENCE_SIDE {
-                    return Err(invalid("tamaño de referencia no válido"));
+                    return Err(invalid(tr("tamaño de referencia no válido", "invalid reference size")));
                 }
                 let mut rgba = vec![0u8; w as usize * h as usize * 4];
                 let mut decoder = ZlibDecoder::new(r.by_ref().take(size));

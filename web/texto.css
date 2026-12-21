@@ -32,3 +32,10 @@ code { background: rgba(43, 47, 122, .7); border-radius: 6px; padding: 1px 6px; 
 .resumen { background: rgba(43, 47, 122, .55); border: 2px solid var(--indigo); border-radius: 16px;
   padding: 12px 18px; }
 footer { text-align: center; margin-top: 40px; font-size: 13px; color: var(--espuma); }
+/* Every text comes in both languages; only the page's one shows (ES / EN switch). */
+html[lang="es"] .en, html[lang="en"] .es { display: none !important; }
+.idioma { position: fixed; top: 16px; right: 16px; z-index: 2; display: flex; gap: 6px; }
+.idioma button { font-family: "Fredoka", sans-serif; font-weight: 700; font-size: 13px; letter-spacing: 1px;
+  color: var(--espuma); background: rgba(10, 16, 48, .7); border: 2px solid var(--indigo); border-radius: 999px;
+  padding: 4px 12px; cursor: pointer; }
+.idioma button[aria-pressed="true"] { color: var(--abisal); background: var(--bioluz); border-color: var(--bioluz); }

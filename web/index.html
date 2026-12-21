@@ -15,7 +15,14 @@
     --espuma: #C9E6F2; --lavanda: #BDB0E6; --perla: #F5F3FB; --oro: #F4C542;
     --pegatina: #0f1a4a;
   }
+  /* Cada texto va en los dos idiomas; solo se ve el de la página. */
+  html[lang="es"] .en, html[lang="en"] .es { display: none !important; }
   * { box-sizing: border-box; }
+  .idioma { position: fixed; top: 16px; left: 16px; z-index: 2; display: flex; gap: 6px; }
+  .idioma button { font-family: "Chakra Petch", sans-serif; font-weight: 700; font-size: 13px; letter-spacing: 1px;
+    color: var(--espuma); background: rgba(15, 26, 74, .8); border: 2px solid var(--indigo); border-radius: 999px;
+    padding: 4px 12px; cursor: pointer; }
+  .idioma button[aria-pressed="true"] { color: var(--abisal); background: var(--bioluz); border-color: var(--bioluz); }
   html, body { margin: 0; }
   body {
     min-height: 100vh;
@@ -134,127 +141,149 @@
   </svg>
 </div>
 
+<nav class="idioma" aria-label="Idioma / Language">
+  <button type="button" data-idioma="es" aria-pressed="true">ES</button>
+  <button type="button" data-idioma="en" aria-pressed="false">EN</button>
+</nav>
+
 <main>
   <div class="marca">
     <img src="icono.png" alt="">
     <h1>SharkPaint</h1>
   </div>
-  <p class="lema">Dibujo y pintura digital con capas y presión de lápiz, gratis para Windows 🦈🎨</p>
+  <p class="lema es">Dibujo y pintura digital con capas y presión de lápiz, gratis para Windows 🦈🎨</p>
+  <p class="lema en">Digital drawing and painting with layers and pen pressure, free for Windows 🦈🎨</p>
 
   <section class="tarjeta">
     <div class="descarga">
       <div>
         <span class="chip" id="estado">EARLY ACCESS</span>
-        <div class="version" id="version">Buscando la última versión…</div>
-        <div class="detalle" id="detalle">Windows 10 y 11 (64 bits)</div>
+        <div class="version" id="version"></div>
+        <div class="detalle" id="detalle"></div>
       </div>
       <a class="boton" id="boton" href="https://github.com/KyoSharkCode/SharkPaint/releases/latest" aria-disabled="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="#0A1030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg>
-        <span id="textoBoton">Descargar para Windows</span>
+        <span id="textoBoton"></span>
       </a>
     </div>
     <div class="secundario" id="secundario">
-      ¿Prefieres sin instalar? <a id="zip" href="https://github.com/KyoSharkCode/SharkPaint/releases/latest">Versión portable (.zip)</a>
-      · <a href="https://github.com/KyoSharkCode/SharkPaint/releases">Todas las versiones</a>
+      <span class="es">¿Prefieres sin instalar?</span><span class="en">Rather not install?</span> <a id="zip" href="https://github.com/KyoSharkCode/SharkPaint/releases/latest"><span class="es">Versión portable (.zip)</span><span class="en">Portable version (.zip)</span></a>
+      · <a href="https://github.com/KyoSharkCode/SharkPaint/releases"><span class="es">Todas las versiones</span><span class="en">All versions</span></a>
     </div>
     <div class="secundario">
-      🧰 ¿Quieres todas las apps Shark? Instálalas juntas con
+      🧰 <span class="es">¿Quieres todas las apps Shark? Instálalas juntas con</span><span class="en">Want all the Shark apps? Install them together with</span>
       <a href="https://kyosharkcode.github.io/SharkTools/">SharkTools</a>.
     </div>
     <div class="novedades" id="novedades"></div>
   </section>
 
 
-  <h2>¿Qué trae? ✨</h2>
+  <h2><span class="es">¿Qué trae?</span><span class="en">What's in it?</span> ✨</h2>
   <div class="rejilla">
-    <div class="funcion"><h3>Trazo con presión</h3><p>Tu tableta gráfica controla el grosor y el flujo de cada pincel, con suavizado del trazo para líneas limpias.</p></div>
-    <div class="funcion"><h3>Capas de verdad</h3><p>Grupos dentro de grupos, máscaras, modos de fusión y varias capas a la vez: agrúpalas, duplícalas o combínalas en una.</p></div>
-    <div class="funcion"><h3>Pinceles a tu medida</h3><p>Diecinueve pinceles para empezar, con textura de papel y mezcla de color, un editor para crear los tuyos, puntas importadas desde cualquier imagen y pinceles <i>.abr</i>.</p></div>
-    <div class="funcion"><h3>Herramientas de pintura</h3><p>Borrador, difuminar, relleno que respeta tus líneas, selección, transformar, formas y texto.</p></div>
-    <div class="funcion"><h3>Lienzo libre</h3><p>Zoom, rotación y volteo para dibujar desde el ángulo cómodo, también con dos dedos.</p></div>
-    <div class="funcion"><h3>Referencias a la vista</h3><p>Un panel propio para tus imágenes de consulta, con zoom y cuentagotas, sin ensuciar el lienzo.</p></div>
-    <div class="funcion"><h3>Para colorear</h3><p>Máscaras de recorte, paleta de colores, simetría y copiar y pegar entre capas.</p></div>
-    <div class="funcion"><h3>Tus dibujos, en tu PC</h3><p>Proyectos <i>.spaint</i> con todas sus capas, exportación a PNG y documentos <i>.psd</i>. Nada sale de tu equipo.</p></div>
+    <div class="funcion"><h3><span class="es">Trazo con presión</span><span class="en">Strokes with pressure</span></h3><p><span class="es">Tu tableta gráfica controla el grosor y el flujo de cada pincel, con suavizado del trazo para líneas limpias.</span><span class="en">Your graphics tablet controls the thickness and flow of each brush, with stroke smoothing for clean lines.</span></p></div>
+    <div class="funcion"><h3><span class="es">Capas de verdad</span><span class="en">Real layers</span></h3><p><span class="es">Grupos dentro de grupos, máscaras, modos de fusión y varias capas a la vez: agrúpalas, duplícalas o combínalas en una.</span><span class="en">Groups inside groups, masks, blend modes and several layers at once: group them, duplicate them or merge them into one.</span></p></div>
+    <div class="funcion"><h3><span class="es">Pinceles a tu medida</span><span class="en">Brushes made to measure</span></h3><p><span class="es">Diecinueve pinceles para empezar, con textura de papel y mezcla de color, un editor para crear los tuyos, puntas importadas desde cualquier imagen y pinceles <i>.abr</i>.</span><span class="en">Nineteen brushes to start with, with paper texture and colour mixing, an editor to make your own, tips imported from any image and <i>.abr</i> brushes.</span></p></div>
+    <div class="funcion"><h3><span class="es">Herramientas de pintura</span><span class="en">Painting tools</span></h3><p><span class="es">Borrador, difuminar, relleno que respeta tus líneas, selección, transformar, formas y texto.</span><span class="en">Eraser, smudge, a fill that respects your lines, selection, transform, shapes and text.</span></p></div>
+    <div class="funcion"><h3><span class="es">Lienzo libre</span><span class="en">A free canvas</span></h3><p><span class="es">Zoom, rotación y volteo para dibujar desde el ángulo cómodo, también con dos dedos.</span><span class="en">Zoom, rotation and flipping to draw from a comfortable angle, with two fingers too.</span></p></div>
+    <div class="funcion"><h3><span class="es">Referencias a la vista</span><span class="en">References in sight</span></h3><p><span class="es">Un panel propio para tus imágenes de consulta, con zoom y cuentagotas, sin ensuciar el lienzo.</span><span class="en">A panel of its own for the images you look at, with zoom and eyedropper, without cluttering the canvas.</span></p></div>
+    <div class="funcion"><h3><span class="es">Para colorear</span><span class="en">For colouring</span></h3><p><span class="es">Máscaras de recorte, paleta de colores, simetría y copiar y pegar entre capas.</span><span class="en">Clipping masks, colour palette, symmetry and copy and paste between layers.</span></p></div>
+    <div class="funcion"><h3><span class="es">Tus dibujos, en tu PC</span><span class="en">Your drawings, on your PC</span></h3><p><span class="es">Proyectos <i>.spaint</i> con todas sus capas, exportación a PNG y documentos <i>.psd</i>. Nada sale de tu equipo.</span><span class="en"><i>.spaint</i> projects with all their layers, export to PNG and <i>.psd</i> documents. Nothing leaves your computer.</span></p></div>
   </div>
 
-  <h2>¿Qué viene? 🗺️</h2>
+  <h2><span class="es">¿Qué viene?</span><span class="en">What's next?</span> 🗺️</h2>
   <div class="nota ruta-aviso">
-    <p>SharkPaint crece con lo que nos cuentan quienes lo usan: más funciones para las capas, máscaras
+    <p class="es">SharkPaint crece con lo que nos cuentan quienes lo usan: más funciones para las capas, máscaras
       a fondo, simetría radial, más formatos… Mira qué trae cada próxima versión.</p>
-    <a class="boton" href="roadmap.html">
+    <p class="en">SharkPaint grows with what the people who use it tell us: more for layers, masks in
+      depth, radial symmetry, more formats… See what each coming version brings.</p>
+    <a class="boton enlace-idioma" href="roadmap.html">
       <svg viewBox="0 0 24 24" fill="none" stroke="#0A1030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>
-      <span>Ver la hoja de ruta</span>
+      <span class="es">Ver la hoja de ruta</span><span class="en">See the roadmap</span>
     </a>
   </div>
 
   <!-- Capturas: añadir las imágenes en web/capturas/ y quitar «hidden». -->
   <section id="capturas" hidden>
-    <h2>Así se ve 📸</h2>
+    <h2><span class="es">Así se ve</span><span class="en">How it looks</span> 📸</h2>
     <div class="capturas">
       <!-- <img src="capturas/lienzo.png" alt="El lienzo de SharkPaint con un dibujo por capas"> -->
     </div>
   </section>
 
-  <h2>Requisitos 🖥️</h2>
+  <h2><span class="es">Requisitos</span><span class="en">Requirements</span> 🖥️</h2>
   <div class="nota">
     <ul class="requisitos">
-      <li><b>Windows 10 u 11</b> de 64 bits.</li>
-      <li><b>Recomendado:</b> una tableta gráfica con <b>Windows Ink</b> activado en su controlador, para la presión del lápiz. Con ratón también funciona.</li>
+      <li class="es"><b>Windows 10 u 11</b> de 64 bits.</li>
+      <li class="es"><b>Recomendado:</b> una tableta gráfica con <b>Windows Ink</b> activado en su controlador, para la presión del lápiz. Con ratón también funciona.</li>
+      <li class="en"><b>Windows 10 or 11</b>, 64-bit.</li>
+      <li class="en"><b>Recommended:</b> a graphics tablet with <b>Windows Ink</b> switched on in its driver, for pen pressure. It works with a mouse too.</li>
     </ul>
   </div>
 
-  <h2>Antes de instalar 💙</h2>
-  <div class="nota">
+  <h2><span class="es">Antes de instalar</span><span class="en">Before installing</span> 💙</h2>
+  <div class="nota es">
     <b>Windows puede avisar</b> («Windows protegió tu PC») porque SharkPaint aún no tiene firma digital:
     pulsa <b>Más información → Ejecutar de todas formas</b>.<br>
     Es software libre: <a style="color:var(--bioluz)" href="https://github.com/KyoSharkCode/SharkPaint">código en GitHub</a>
     y las licencias de sus componentes van en la carpeta <i>licenses</i>.
   </div>
+  <div class="nota en">
+    <b>Windows may warn you</b> (“Windows protected your PC”) because SharkPaint has no digital signature yet:
+    press <b>More info → Run anyway</b>.<br>
+    It is free software: <a style="color:var(--bioluz)" href="https://github.com/KyoSharkCode/SharkPaint">code on GitHub</a>,
+    and the licences of its components are in the <i>licenses</i> folder.
+  </div>
 
-  <h2>Todas las apps Shark 🧰</h2>
+  <h2><span class="es">Todas las apps Shark</span><span class="en">All the Shark apps</span> 🧰</h2>
   <div class="nota suite">
-    <p><b>SharkTools</b> reúne todas las apps Shark en un solo sitio: instala SharkPaint y las demás
+    <p class="es"><b>SharkTools</b> reúne todas las apps Shark en un solo sitio: instala SharkPaint y las demás
       con un clic y tenlas siempre al día. Gratis para Windows, sin cuentas ni datos.</p>
+    <p class="en"><b>SharkTools</b> brings all the Shark apps together in one place: install SharkPaint and the
+      others with one click and keep them up to date. Free for Windows, no accounts and no data.</p>
     <a class="boton" href="https://kyosharkcode.github.io/SharkTools/">
       <svg viewBox="0 0 24 24" fill="none" stroke="#0A1030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM9 8V5h6v3M4 13h16"/></svg>
-      <span>Conocer SharkTools</span>
+      <span class="es">Conocer SharkTools</span><span class="en">Meet SharkTools</span>
     </a>
-    <span class="enlace">Software libre:
-      <a href="https://github.com/KyoSharkCode/SharkTools">código en GitHub</a></span>
+    <span class="enlace"><span class="es">Software libre:</span><span class="en">Free software:</span>
+      <a href="https://github.com/KyoSharkCode/SharkTools"><span class="es">código en GitHub</span><span class="en">code on GitHub</span></a></span>
   </div>
 
   <!-- Se muestra solo si ENLACE_KOFI (en el script de abajo) tiene una dirección. -->
   <section class="apoyo" id="apoyo" hidden>
-    <h2>Apoya SharkPaint 💛</h2>
-    <p>SharkPaint es gratis y siempre lo será. Si te ayuda, puedes invitarme a un café en Ko-fi.</p>
+    <h2><span class="es">Apoya SharkPaint</span><span class="en">Support SharkPaint</span> 💛</h2>
+    <p class="es">SharkPaint es gratis y siempre lo será. Si te ayuda, puedes invitarme a un café en Ko-fi.</p>
+    <p class="en">SharkPaint is free and always will be. If it helps you, you can buy me a coffee on Ko-fi.</p>
     <a class="boton oro" id="botonKofi" href="#" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" fill="none" stroke="#0A1030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>
-      <span>Apoyar en Ko-fi</span>
+      <span class="es">Apoyar en Ko-fi</span><span class="en">Support on Ko-fi</span>
     </a>
   </section>
 
   <footer>
-    Hecho con 💙 por <b>@KyoSumiVT</b>
+    <span class="es">Hecho con 💙 por</span><span class="en">Made with 💙 by</span> <b>@KyoSumiVT</b>
     <div class="botones-pie">
       <a class="boton pequeno" href="https://github.com/KyoSharkCode/SharkPaint/issues">
         <svg viewBox="0 0 24 24" fill="none" stroke="#0A1030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM12 8v3M12 13.5v.01"/></svg>
-        ¿Algo falla? Cuéntanoslo
+        <span class="es">¿Algo falla? Cuéntanoslo</span><span class="en">Something wrong? Tell us</span>
       </a>
       <a class="boton pequeno lavanda" href="https://github.com/KyoSharkCode/SharkPaint/blob/main/licenses/LEEME.md">
         <svg viewBox="0 0 24 24" fill="none" stroke="#0A1030" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 13h6M9 17h6"/></svg>
-        Licencias
+        <span class="es">Licencias</span><span class="en">Licences</span>
       </a>
       <a class="boton pequeno espuma" href="https://github.com/KyoSharkCode/SharkPaint/blob/main/MARCA.md">
         <svg viewBox="0 0 24 24" fill="#0A1030" stroke="none"><path d="M2.75 18.76C7.79 17.56 14.75 12.28 21.23 3.4C18.35 7.96 16.91 13.48 18.83 18.76Z"/></svg>
-        Marca
+        <span class="es">Marca</span><span class="en">Trademark</span>
       </a>
     </div>
-    <a href="privacidad.html">Privacidad</a> ·
-    <a href="roadmap.html">Hoja de ruta</a> ·
-    <a href="firma.html">Firma del código</a>
-    <p class="legal">© 2026 KyoSumiVT. SharkPaint es software libre bajo la licencia GPL 3.0.
+    <a class="enlace-idioma" href="privacidad.html"><span class="es">Privacidad</span><span class="en">Privacy</span></a> ·
+    <a class="enlace-idioma" href="roadmap.html"><span class="es">Hoja de ruta</span><span class="en">Roadmap</span></a> ·
+    <a class="enlace-idioma" href="firma.html"><span class="es">Firma del código</span><span class="en">Code signing</span></a>
+    <p class="legal es">© 2026 KyoSumiVT. SharkPaint es software libre bajo la licencia GPL 3.0.
       El nombre «SharkPaint», el logotipo y el icono no están cubiertos por esa licencia:
       una versión modificada debe llevar otro nombre y otro icono.</p>
+    <p class="legal en">© 2026 KyoSumiVT. SharkPaint is free software under the GPL 3.0 licence.
+      The name “SharkPaint”, the logo and the icon are not covered by that licence:
+      a modified version must have another name and another icon.</p>
   </footer>
 </main>
 
@@ -281,7 +310,29 @@
     $("apoyo").hidden = false;
   }
 
+  // Idioma: el que pida la dirección (?lang=en), si no el del navegador. No se guarda nada.
+  let idioma = new URLSearchParams(location.search).get("lang") ||
+    ((navigator.language || "es").toLowerCase().startsWith("es") ? "es" : "en");
+  const t = (es, en) => idioma === "es" ? es : en;
+  function ponerIdioma(nuevo) {
+    idioma = nuevo === "en" ? "en" : "es";
+    document.documentElement.lang = idioma;
+    document.title = "SharkPaint · " + t("Descargar", "Download");
+    document.querySelector('meta[name="description"]').content = t(
+      "SharkPaint: aplicación gratuita de dibujo y pintura digital para Windows, con capas y sensibilidad a la presión del lápiz.",
+      "SharkPaint: a free digital drawing and painting app for Windows, with layers and pen pressure.");
+    document.querySelectorAll("[data-idioma]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.idioma === idioma)));
+    // The sister pages open in the same language.
+    document.querySelectorAll("a.enlace-idioma").forEach((a) => {
+      a.href = a.getAttribute("href").split("?")[0] + (idioma === "en" ? "?lang=en" : "");
+    });
+    pintar();
+  }
+  document.querySelectorAll("[data-idioma]").forEach((b) => b.addEventListener("click", () => ponerIdioma(b.dataset.idioma)));
+
   // La última versión publicada (GitHub Releases): su instalador, su .zip y sus novedades.
+  let release = null;
+  let estado = "buscando"; // buscando | lista | sin-version
   const megas = (bytes) => (bytes / 1048576).toFixed(0) + " MB";
   const textoSeguro = (texto) => texto.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
   // Markdown sencillo de las novedades (títulos, listas, negritas).
@@ -293,39 +344,54 @@
       return l ? l + "<br>" : "";
     }).join("");
   }
+  function desactivar(texto) {
+    $("textoBoton").textContent = texto;
+    $("boton").setAttribute("aria-disabled", "true");
+    $("boton").removeAttribute("href");
+  }
+  // Los textos que dependen de la versión, en el idioma de la página.
+  function pintar() {
+    const sistema = t("Windows 10 y 11 (64 bits)", "Windows 10 and 11 (64-bit)");
+    if (estado === "buscando") {
+      $("version").textContent = t("Buscando la última versión…", "Looking for the latest version…");
+      $("detalle").textContent = sistema;
+      $("textoBoton").textContent = t("Descargar para Windows", "Download for Windows");
+      return;
+    }
+    if (estado === "sin-version") {
+      $("estado").textContent = t("MUY PRONTO", "COMING SOON");
+      $("estado").classList.add("oro");
+      $("version").textContent = t("¡Casi listo!", "Almost ready!");
+      $("detalle").textContent = sistema;
+      desactivar(t("Muy pronto", "Coming soon"));
+      $("secundario").style.display = "none";
+      return;
+    }
+    const version = release.tag_name.replace(/^v/, "");
+    $("version").textContent = "SharkPaint " + version;
+    const instalador = release.assets.find((a) => /-Setup\.exe$/i.test(a.name));
+    const zip = release.assets.find((a) => /\.zip$/i.test(a.name));
+    if (instalador) {
+      $("boton").href = instalador.browser_download_url;
+      $("textoBoton").textContent = t("Descargar para Windows", "Download for Windows");
+      const fecha = new Date(release.published_at).toLocaleDateString(idioma, { day: "numeric", month: "long", year: "numeric" });
+      $("detalle").textContent = sistema + " · " + megas(instalador.size) + " · " + fecha;
+    } else {
+      // La versión acaba de salir y GitHub aún está preparando el instalador (unos minutos).
+      desactivar(t("Preparando…", "Getting ready…"));
+      $("detalle").textContent = t("El instalador estará listo en unos minutos: vuelve a cargar la página.",
+        "The installer will be ready in a few minutes: reload the page.");
+    }
+    if (zip) $("zip").href = zip.browser_download_url;
+    else $("secundario").style.display = "none";
+    // Las novedades se escriben en español al publicar cada versión.
+    if (release.body) $("novedades").innerHTML = "<h3>" + t("Novedades", "What's new (in Spanish)") + "</h3>" + markdown(release.body);
+  }
   fetch("https://api.github.com/repos/KyoSharkCode/SharkPaint/releases/latest")
     .then((r) => r.ok ? r.json() : Promise.reject(r.status))
-    .then((release) => {
-      const version = release.tag_name.replace(/^v/, "");
-      $("version").textContent = "SharkPaint " + version;
-      const instalador = release.assets.find((a) => /-Setup\.exe$/i.test(a.name));
-      const zip = release.assets.find((a) => /\.zip$/i.test(a.name));
-      if (instalador) {
-        $("boton").href = instalador.browser_download_url;
-        $("detalle").textContent = "Windows 10 y 11 (64 bits) · " + megas(instalador.size) + " · " +
-          new Date(release.published_at).toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" });
-      }
-      if (!instalador) {
-        // La versión acaba de salir y GitHub aún está preparando el instalador (unos minutos).
-        $("textoBoton").textContent = "Preparando…";
-        $("boton").setAttribute("aria-disabled", "true");
-        $("boton").removeAttribute("href");
-        $("detalle").textContent = "El instalador estará listo en unos minutos: vuelve a cargar la página.";
-      }
-      if (zip) $("zip").href = zip.browser_download_url;
-      else $("secundario").style.display = "none";
-      if (release.body) $("novedades").innerHTML = "<h3>Novedades</h3>" + markdown(release.body);
-    })
-    .catch(() => {
-      // Aún no hay ninguna versión publicada.
-      $("estado").textContent = "MUY PRONTO";
-      $("estado").classList.add("oro");
-      $("version").textContent = "¡Casi listo!";
-      $("textoBoton").textContent = "Muy pronto";
-      $("boton").setAttribute("aria-disabled", "true");
-      $("boton").removeAttribute("href");
-      $("secundario").style.display = "none";
-    });
+    .then((datos) => { release = datos; estado = "lista"; pintar(); })
+    .catch(() => { estado = "sin-version"; pintar(); });
+  ponerIdioma(idioma);
 </script>
 </body>
 </html>

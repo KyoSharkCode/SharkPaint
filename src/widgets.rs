@@ -14,6 +14,7 @@ use eframe::egui::{
     Ui, Vec2, Widget,
 };
 
+use sharkpaint::trfmt;
 use crate::icons::icon;
 use crate::theme;
 
@@ -223,7 +224,7 @@ pub fn fold_arrow(ui: &mut Ui, open: &mut bool, what: &str) -> Response {
         let color = if response.hovered() { theme::TEXTO } else { theme::TEXTO_SECUNDARIO };
         paint_fold(ui.painter(), rect.center(), *open, color);
     }
-    let tip = if *open { format!("Plegar {what}") } else { format!("Mostrar {what}") };
+    let tip = if *open { trfmt!("Plegar {what}", "Hide {what}") } else { trfmt!("Mostrar {what}", "Show {what}") };
     response.on_hover_text(tip).on_hover_cursor(CursorIcon::PointingHand)
 }
 

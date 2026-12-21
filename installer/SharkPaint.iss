@@ -50,11 +50,23 @@ CloseApplications=yes
 RestartApplications=no
 ChangesAssociations=yes
 
+; El asistente sale en español si Windows está en español, y en inglés en otro caso.
 [Languages]
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
+
+[CustomMessages]
+es.Escritorio=Crear un acceso directo en el escritorio
+en.Escritorio=Create a desktop shortcut
+es.Accesos=Accesos directos:
+en.Accesos=Shortcuts:
+es.Abrir=Abrir SharkPaint
+en.Abrir=Open SharkPaint
+es.Proyecto=Proyecto de SharkPaint
+en.Proyecto=SharkPaint project
 
 [Tasks]
-Name: "escritorio"; Description: "Crear un acceso directo en el escritorio"; GroupDescription: "Accesos directos:"
+Name: "escritorio"; Description: "{cm:Escritorio}"; GroupDescription: "{cm:Accesos}"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -72,11 +84,11 @@ Name: "{autodesktop}\SharkPaint"; Filename: "{app}\SharkPaint.exe"; AppUserModel
 [Registry]
 ; Proyectos .spaint: se abren con SharkPaint (doble clic) y llevan su icono.
 Root: HKA; Subkey: "Software\Classes\.spaint"; ValueType: string; ValueName: ""; ValueData: "SharkPaint.Proyecto"; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\SharkPaint.Proyecto"; ValueType: string; ValueName: ""; ValueData: "Proyecto de SharkPaint"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\SharkPaint.Proyecto"; ValueType: string; ValueName: ""; ValueData: "{cm:Proyecto}"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\SharkPaint.Proyecto\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\SharkPaint.exe,0"
 Root: HKA; Subkey: "Software\Classes\SharkPaint.Proyecto\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\SharkPaint.exe"" ""%1"""
 
 [Run]
 ; Sin skipifsilent: también se abre tras una instalación silenciosa, como SharkCut
 ; (así la instala el instalador del conjunto de aplicaciones Shark).
-Filename: "{app}\SharkPaint.exe"; Description: "Abrir SharkPaint"; Flags: nowait postinstall
+Filename: "{app}\SharkPaint.exe"; Description: "{cm:Abrir}"; Flags: nowait postinstall

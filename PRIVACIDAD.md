@@ -77,7 +77,7 @@ usage statistics or telemetry. Your drawings and what it keeps stay on your comp
 
 **Never.** SharkPaint makes no connections: it does not look for versions, download
 anything or send anything. To update it, download the new version from its page or let
-SharkTools do it. The links in "Acerca de" (the code, bug reports and licences) open in
+SharkTools do it. The links in "About" (the code, bug reports and licences) open in
 your browser, and only if you click them.
 
 ### What is kept on your computer
