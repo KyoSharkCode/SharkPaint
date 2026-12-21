@@ -33,11 +33,14 @@ día. Lo que viene en las próximas versiones está en la [hoja de ruta](docs/RO
 - **Capas:** crear, duplicar, reordenar arrastrando, combinar y eliminar; opacidad,
   visibilidad, bloqueo de transparencia y modos de fusión (Normal, Multiplicar, Trama,
   Superponer, Oscurecer, Aclarar y Sumar). Cada capa muestra una miniatura.
+- **Fondo:** la última fila de la lista de capas. Se oculta para dejar el dibujo
+  transparente, en el lienzo y al exportarlo, o se le pone otro color.
 - **Grupos de capas:** carpetas que se ocultan, se atenúan, se pliegan y se mueven juntas,
   con modo de fusión propio y con otros grupos dentro, en varios niveles.
 - **Varias capas a la vez:** `Ctrl` + clic añade o quita una capa o un grupo y `Mayús` + clic
   toma un tramo. Lo seleccionado se arrastra junto y, con clic derecho, se agrupa en una
-  carpeta, se duplica, se combina en una sola capa o se elimina.
+  carpeta, se duplica, se combina en una sola capa o se elimina. Un grupo entero, o
+  varias capas seleccionadas, también se mueven, se transforman y se voltean a la vez.
 - **Máscaras:** de capa (ocultan partes sin borrarlas; el borrador oculta y el pincel
   vuelve a mostrar) y de recorte (una capa se ve solo donde la de debajo tiene dibujo).
 - **Capas de referencia:** el relleno y la varita mágica pueden guiarse solo por las capas
@@ -57,7 +60,7 @@ día. Lo que viene en las próximas versiones está en la [hoja de ruta](docs/RO
   (`F7`) y una ventana aparte para tus imágenes de consulta, con zoom y cuentagotas (`F6`).
 - **Color:** selector, paleta de colores guardados e historial de colores recientes.
 - **Archivos:** proyectos `.spaint` que conservan toda la precisión del dibujo, exportación
-  a PNG, y documentos `.psd` que se abren y se exportan con capas, grupos, modos de fusión,
+  a PNG (con transparencia si ocultas el fondo), y documentos `.psd` que se abren y se exportan con capas, grupos, modos de fusión,
   opacidad, visibilidad y recorte (sin máscaras, capas de ajuste ni efectos). Se insertan
   imágenes PNG, JPEG, WebP, BMP y GIF como capa nueva, también pegando o arrastrando.
 - **Sin sustos:** deshacer y rehacer (200 pasos), autoguardado del proyecto en su archivo,

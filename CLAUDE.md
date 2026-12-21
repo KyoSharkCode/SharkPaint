@@ -22,13 +22,18 @@ corrige aquí.
   - `layer.rs`: capas en mosaicos de 64 × 64, RGBA premultiplicado de 15 bits
     (`ONE = 1 << 15`), con copia al escribir; grupos y propiedades.
   - `document.rs`: el documento, el historial de deshacer y el compositor (`composite`).
+    El fondo no es una capa: es un color (`paper`) que se puede ocultar (`paper_visible`);
+    oculto, `render_picture_rgba8` da el dibujo con transparencia (lo que se exporta) y
+    `render_view_rgba8` lo muestra sobre cuadros. En la lista de capas sale como la fila
+    «Fondo».
   - `stroke.rs`, `brush.rs`: el trazo (suavizado, presión, mezcla de color) y los ajustes
     del pincel. `tips.rs` y `papers.rs`: puntas y papeles incluidos, hechos por código.
   - `groups.rs`: grupos de capas, también anidados, y las operaciones sobre varias capas
     (agrupar, mover, duplicar, combinar, eliminar). La regla que lo sostiene todo: las
     capas de un grupo están juntas en la pila.
-  - `tools.rs` (relleno, difuminar, mover, transformar), `selection.rs`, `shapes.rs`,
-    `text.rs`, `canvas.rs` (tamaño del lienzo).
+  - `tools.rs` (relleno, difuminar, mover, transformar y voltear; estos tres, también
+    sobre varias capas a la vez: `begin_move_of`, `begin_transform_of`, `flip_of`),
+    `selection.rs`, `shapes.rs`, `text.rs`, `canvas.rs` (tamaño del lienzo).
   - `project.rs`: el formato `.spaint` («SHARKPNT» v1, con bloques opcionales al final que
     las versiones anteriores ignoran). `psd.rs` y `abr.rs`: documentos `.psd` y pinceles
     `.abr`, con código propio.

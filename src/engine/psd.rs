@@ -203,23 +203,26 @@ pub fn read_psd(data: &[u8]) -> io::Result<Document> {
         put_pixels(&mut layer, IRect::new(0, 0, width as i32, height as i32), pick(0), pick(1), pick(2), None);
         layers.push(layer);
     }
-    // A file written here starts with the paper as a filled layer: take it back.
+    // A file written here starts with the paper as a filled layer: take it
+    // back, hidden if that layer is.
     let mut paper = [255, 255, 255];
+    let mut paper_visible = true;
     if layers.len() > 1 {
         if let Some(colour) = paper_colour(&layers[0]) {
             paper = colour;
+            paper_visible = layers[0].props.visible;
             layers.remove(0);
         }
     }
     let active_layer = layers.len() - 1;
-    Ok(Document::from_snapshot(ProjectSnapshot { width, height, paper, layers, groups, active_layer, references: Vec::new() }))
+    Ok(Document::from_snapshot(ProjectSnapshot { width, height, paper, paper_visible, layers, groups, active_layer, references: Vec::new() }))
 }
 
 /// The colour of a layer that stands for the paper: named as this program
 /// names it, plain, and one opaque colour over the whole canvas.
 fn paper_colour(layer: &Layer) -> Option<[u8; 3]> {
     let props = &layer.props;
-    if props.name != PAPER_LAYER || layer.group != 0 || !props.visible || props.opacity < 1.0 || props.blend != BlendMode::Normal {
+    if props.name != PAPER_LAYER || layer.group != 0 || props.opacity < 1.0 || props.blend != BlendMode::Normal {
         return None;
     }
     let first = layer.pixel(0, 0);
@@ -606,7 +609,8 @@ fn layer_entry(layer: &Layer) -> Entry {
 
 impl Document {
     /// Writes the document as an 8-bit RGB `.psd` file. The paper becomes a
-    /// filled layer at the bottom, so the picture looks the same there.
+    /// filled layer at the bottom, hidden if the paper is, so the picture
+    /// looks the same there.
     pub fn write_psd(&self, w: &mut impl Write) -> io::Result<()> {
         let (width, height) = (self.width, self.height);
         let mut entries = Vec::new();
@@ -618,7 +622,7 @@ impl Document {
             blend_key: *b"norm",
             opacity: 1.0,
             clip: false,
-            visible: true,
+            visible: self.paper_visible,
             alpha_lock: false,
             section: None,
         });

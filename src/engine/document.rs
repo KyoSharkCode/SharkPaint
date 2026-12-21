@@ -27,6 +27,8 @@ enum HistoryEntry {
     Groups(Vec<LayerGroup>),
     /// One layer's name, visibility, opacity, blend mode or alpha lock.
     Props { layer: usize, props: LayerProps },
+    /// The paper's colour and whether it shows.
+    Paper { colour: [u8; 3], visible: bool },
     /// The selection as it was.
     Selection(Option<Arc<Selection>>),
     /// The whole picture, before the canvas changed size or was turned over.
@@ -82,6 +84,8 @@ pub struct ProjectSnapshot {
     pub width: usize,
     pub height: usize,
     pub paper: [u8; 3],
+    /// Whether the paper shows; see [`Document::paper_visible`].
+    pub paper_visible: bool,
     pub layers: Vec<Layer>,
     /// Layer groups; each layer names its group by `id`.
     pub groups: Vec<LayerGroup>,
@@ -107,6 +111,9 @@ pub struct Document {
     stroke_on_mask: bool,
     /// Opaque paper colour shown under the layers (sRGB).
     pub paper: [u8; 3],
+    /// Whether the paper shows. Hidden, the picture is transparent wherever
+    /// nothing is drawn, on the canvas and in what is exported.
+    pub paper_visible: bool,
     /// Lines across which brush and eraser strokes are mirrored.
     pub symmetry: Symmetry,
     /// Screen pixels per canvas pixel in the view being drawn in. Stroke
@@ -157,6 +164,7 @@ impl Document {
             edit_mask: false,
             stroke_on_mask: false,
             paper: [255, 255, 255],
+            paper_visible: true,
             symmetry: Symmetry::OFF,
             view_scale: 1.0,
             stroke: None,
@@ -515,6 +523,20 @@ impl Document {
         self.mark_dirty(self.bounds());
     }
 
+    /// Changes the paper's colour and whether it shows, as one undoable step.
+    pub fn set_paper(&mut self, colour: [u8; 3], visible: bool) {
+        if (self.paper, self.paper_visible) == (colour, visible) {
+            return;
+        }
+        self.end_stroke();
+        let previous = HistoryEntry::Paper {
+            colour: std::mem::replace(&mut self.paper, colour),
+            visible: std::mem::replace(&mut self.paper_visible, visible),
+        };
+        self.push_undo(previous);
+        self.mark_dirty(self.bounds());
+    }
+
     /// Empties the active layer as an undoable step.
     pub fn clear_active_layer(&mut self) {
         self.end_stroke();
@@ -561,6 +583,7 @@ impl Document {
             width: self.width,
             height: self.height,
             paper: self.paper,
+            paper_visible: self.paper_visible,
             layers: self.layers.clone(),
             groups: self.groups.clone(),
             active_layer: self.active_layer,
@@ -573,6 +596,7 @@ impl Document {
         let mut doc = Document::from_layers(snapshot.width, snapshot.height, snapshot.layers, snapshot.active_layer);
         doc.adopt_groups(snapshot.groups);
         doc.paper = snapshot.paper;
+        doc.paper_visible = snapshot.paper_visible;
         doc.references = snapshot.references;
         doc
     }
@@ -792,9 +816,66 @@ impl Document {
     }
 
     /// Flattens `rect` (clipped to the canvas) over the paper into opaque 8-bit
-    /// RGBA, row-major, `rect.width() * rect.height() * 4` bytes.
+    /// RGBA, row-major, `rect.width() * rect.height() * 4` bytes. The paper
+    /// counts here even while it is hidden: this is what the fill and the
+    /// colour picker go by.
     pub fn render_rgba8(&self, rect: IRect) -> Vec<u8> {
         self.render_some(rect, false)
+    }
+
+    /// The picture as it is exported: `rect` as 8-bit RGBA, not premultiplied.
+    /// With the paper on show it is [`Document::render_rgba8`]; with the paper
+    /// hidden, whatever no layer covers stays transparent.
+    pub fn render_picture_rgba8(&self, rect: IRect) -> Vec<u8> {
+        if self.paper_visible {
+            return self.render_rgba8(rect);
+        }
+        let rect = rect.intersect(&self.bounds());
+        let w = rect.width();
+        let mut out = vec![0u8; w * rect.height() * 4];
+        if rect.is_empty() {
+            return out;
+        }
+        self.composite(rect, |_| true, [0; 4], |x, y, colour| {
+            let Some(c) = colour.filter(|c| c[3] != 0) else { return };
+            let alpha = c[3].min(ONE);
+            let o = ((y - rect.y0) as usize * w + (x - rect.x0) as usize) * 4;
+            for ch in 0..3 {
+                out[o + ch] = ((c[ch].min(alpha) * 255 + alpha / 2) / alpha) as u8;
+            }
+            out[o + 3] = ((alpha * 255 + ONE / 2) >> 15) as u8;
+        });
+        out
+    }
+
+    /// The picture as the canvas shows it: opaque 8-bit RGBA. With the paper
+    /// on show it is [`Document::render_rgba8`]; with the paper hidden, the
+    /// picture lies over squares of the two `chequer` colours (sRGB), the
+    /// usual sign that there is nothing behind.
+    pub fn render_view_rgba8(&self, rect: IRect, chequer: [[u8; 3]; 2]) -> Vec<u8> {
+        if self.paper_visible {
+            return self.render_rgba8(rect);
+        }
+        let rect = rect.intersect(&self.bounds());
+        let w = rect.width();
+        let mut out = vec![255u8; w * rect.height() * 4];
+        if rect.is_empty() {
+            return out;
+        }
+        // Squares that can still be told apart with the whole canvas in view.
+        let side = (self.width.min(self.height) / 64).clamp(8, 64) as i32;
+        let grounds = chequer.map(|colour| colour.map(|v| (v as u32 * ONE + 127) / 255));
+        self.composite(rect, |_| true, [0; 4], |x, y, colour| {
+            let ground = grounds[((x / side + y / side) & 1) as usize];
+            let c = colour.unwrap_or([0; 4]);
+            let keep = ONE - c[3].min(ONE);
+            let o = ((y - rect.y0) as usize * w + (x - rect.x0) as usize) * 4;
+            for ch in 0..3 {
+                let v = (c[ch] + ((ground[ch] * keep + ONE / 2) >> 15)).min(ONE);
+                out[o + ch] = ((v * 255 + ONE / 2) >> 15) as u8;
+            }
+        });
+        out
     }
 
     /// As [`Document::render_rgba8`], but showing only the reference layers.
@@ -1038,6 +1119,11 @@ impl Document {
             }
             HistoryEntry::Props { layer, props } => {
                 std::mem::swap(&mut self.layers[*layer].props, props);
+                self.mark_dirty(self.bounds());
+            }
+            HistoryEntry::Paper { colour, visible } => {
+                std::mem::swap(&mut self.paper, colour);
+                std::mem::swap(&mut self.paper_visible, visible);
                 self.mark_dirty(self.bounds());
             }
         }

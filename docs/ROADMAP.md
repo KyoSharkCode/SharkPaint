@@ -19,12 +19,14 @@ en `web/roadmap.html`: al cambiar este archivo, actualizar también esa página.
 | SharkPaint en español e inglés (la app, el instalador y la web), con el idioma de Windows por defecto y un ajuste para cambiarlo. | Grande |
 | Igual que el resto de apps Shark: carpeta «SharkApps» en el menú Inicio, interfaz pulida con el tema de la familia, ventana «Acerca de» y documentos al día. | Medio |
 | Al abrir, SharkPaint busca si hay una versión nueva y te avisa; con un clic la descarga, la comprueba y la instala. Se puede desactivar. | Medio |
+| El fondo se puede ocultar, para dibujar y exportar en PNG con transparencia, o cambiar de color. | Pequeño |
+| Mover, transformar y voltear a la vez todas las capas de un grupo o las que tengas seleccionadas. | Medio |
 
 ### 0.2.2 · Capas, lo que falta
 | Qué trae | Tamaño |
 |----------|--------|
-| Combinar todo lo visible en una capa y acoplar el dibujo entero. | Pequeño |
-| Bloquear una capa por completo, para no pintar en ella sin querer. | Pequeño |
+| Combinar todo lo visible en una capa y acoplar el dibujo entero (hoy se combinan las capas que elijas, un grupo o una capa con la de debajo). | Pequeño |
+| Bloquear una capa por completo, para no pintar en ella sin querer (hoy se bloquea solo su transparencia). | Pequeño |
 | Ver una capa sola, ocultando las demás de un toque. | Pequeño |
 | Mandar una capa arriba o abajo del todo; subir, bajar y ocultar varias capas a la vez. | Medio |
 | Seleccionar varias capas solo con el lápiz, sin teclado. | Pequeño |
@@ -33,7 +35,7 @@ en `web/roadmap.html`: al cambiar este archivo, actualizar también esa página.
 | Qué trae | Tamaño |
 |----------|--------|
 | Crear una selección con la forma de lo que hay en una capa. | Pequeño |
-| Transformar y voltear capas con máscara y capas de texto. | Medio |
+| Transformar y voltear capas con máscara y capas de texto, sueltas o dentro de un grupo. | Medio |
 | La lista de capas se desplaza sola al arrastrar una capa hasta el borde. | Pequeño |
 
 ### 0.2.4 · Máscaras a fondo

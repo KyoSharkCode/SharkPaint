@@ -201,6 +201,19 @@ pub fn gutter(margin: Margin) -> egui::Frame {
 }
 
 /// The title of a panel or of a part of a dialog.
+/// Squares in the two colours that stand for «nothing behind», filling `rect`.
+pub fn paint_chequer(painter: &egui::Painter, rect: Rect, side: f32) {
+    let [light, dark] = theme::CUADROS.map(|c| Color32::from_rgb(c[0], c[1], c[2]));
+    painter.rect_filled(rect, 0.0, light);
+    let (columns, rows) = ((rect.width() / side).ceil() as usize, (rect.height() / side).ceil() as usize);
+    for row in 0..rows {
+        for column in (row % 2..columns).step_by(2) {
+            let square = Rect::from_min_size(rect.min + Vec2::new(column as f32 * side, row as f32 * side), Vec2::splat(side));
+            painter.rect_filled(square.intersect(rect), 0.0, dark);
+        }
+    }
+}
+
 /// A progress bar; without a `fraction` it draws a band moving from side to side.
 pub fn progress(ui: &mut Ui, width: f32, fraction: Option<f32>, color: Color32) {
     let (rect, _) = ui.allocate_exact_size(vec2(width, 6.0), Sense::hover());
